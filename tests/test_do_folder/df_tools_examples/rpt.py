@@ -39,7 +39,7 @@ rpt = {
 def my_test_code(inst: Inst):
     df = dt.metrics_matrix(inst)
     print(df)
-    dt.get_excel(df, title="My Test", show=False)
+    dt.to_excel(df, title="My Test", show=False)
     return df
 
 
@@ -58,5 +58,5 @@ my_test = {
 def fully_manual():
     df = dt.from_inst("Datasets.Retail Data", [load_points_json])
     print(df)
-    dt.get_excel(df, title="fully manual test", show=False)
+    dt.to_excel(df, title="fully manual test", show=False)
     return df
