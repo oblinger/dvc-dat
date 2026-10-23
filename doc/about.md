@@ -1,4 +1,4 @@
-:>> DAT → about 
+:>> [DAT](DAT.md) → DAT about 
 # About
 Who built dvc_dat, and the versioning rule for its public contract.
 

@@ -1,4 +1,4 @@
-:>> DAT → spec-format 
+:>> [DAT](DAT.md) → DAT spec-format 
 # Spec File Format
 The `_spec_.yaml` and `_result_.yaml` file formats.
 

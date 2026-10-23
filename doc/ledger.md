@@ -1,4 +1,4 @@
-:>> DAT → dvc-dat doc ledger 
+:>> [DAT](DAT.md) → DAT doc ledger 
 # The ledger
 The ledger: one append-only table of events, and what anything was at any moment.
 
