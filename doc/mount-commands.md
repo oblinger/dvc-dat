@@ -1,4 +1,4 @@
-:>> DAT → mount-commands 
+:>> [DAT](DAT.md) → DAT mount-commands 
 # Mounts
 Mounts: how a dotted name resolves, and how to mount names that are not imports.
 
