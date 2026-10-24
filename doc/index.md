@@ -1,4 +1,4 @@
-:>> [Docs](Docs.md) → DAT index 
+:>> [DAT](DAT%20Track/DAT.md) → DAT index 
 # dvc_dat Documentation
 The front page of the dvc_dat docs: what the package does, and where to read next.
 

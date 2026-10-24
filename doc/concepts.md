@@ -1,4 +1,4 @@
-:>> [Docs](Docs.md) → DAT concepts 
+:>> [DAT](DAT%20Track/DAT.md) → DAT concepts 
 # Core Concepts
 The core ideas of dvc_dat: dats, specs, results and the do system.
 
