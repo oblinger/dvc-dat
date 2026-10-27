@@ -118,7 +118,7 @@ def test_7_a_recorded_miss_holds_while_still_missing(coded):
 
 
 def test_8_base_fn_hashes_the_static_closure(coded):
-    f = coded.at().resolve("ledger_kinds.via_ref")
+    f = coded.at().ns.load("ledger_kinds.via_ref")
     assert set(f.code.modules) == {"ledger_kinds.py", "ledger_helper.py"}
     v = Plain(b"x")
     seal(coded, v, name="n")
@@ -128,7 +128,7 @@ def test_8_base_fn_hashes_the_static_closure(coded):
 
 def test_9_salt_item_is_named_salt():
     """Covered with a real mount in test_sandbox.test_salt_item (needs a worker)."""
-    from test_sandbox import test_salt_item  # noqa:
+    from test_sandbox import test_salt_item  # noqa: F401
 
 
 def test_10_refs_equal_by_subject_not_bytes(L):
@@ -143,4 +143,4 @@ def test_10_refs_equal_by_subject_not_bytes(L):
 
 def test_11_the_test_seam_is_not_in_all():
     assert not {"set_env_provider", "Env", "Checkout"} & set(ledger.__all__)
-    from dvc_dat.ledger import Checkout, Env, set_env_provider  # noqa: importable by name
+    from dvc_dat.ledger import Checkout, Env, set_env_provider  # noqa: F401  importable by name
