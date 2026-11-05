@@ -26,8 +26,17 @@ class NotPinned(LedgerError, RuntimeError):
     the commit, an input is on no ledger, the remote refused the push, or the value's commit is not pinned."""
 
 
+class NotCopied(LedgerError, RuntimeError):
+    """A copy refused, nothing written: a value not on a ledger, an input that cannot be found, a ledger
+    declaring no lifetime for ``safe`` to read."""
+
+
+class SpecOnly(LedgerError, LookupError):
+    """A value this ledger holds as its spec alone: its rows, no bytes; ``rev.rerun`` makes it again."""
+
+
 class Differed(LedgerError, RuntimeError):
-    """A rerun of a function claiming ``deterministic=True`` produced a different hash."""
+    """A rerun of a function claiming ``exact`` produced a different hash."""
 
 
 class UnmountedImport(LedgerError, ImportError):
