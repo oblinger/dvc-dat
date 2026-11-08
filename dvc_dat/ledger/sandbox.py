@@ -1404,13 +1404,14 @@ atexit.register(shutdown)
 
 
 def _warm() -> None:
-    """What every child shares, loaded once before any fork: the ledger's machinery (never a mounted
-    module, never CUDA), the installed distributions' map and the platform record (probed
+    """What every child shares, loaded once before any fork: the ledger's machinery and the Dat layer (never a
+    mounted module, never CUDA), the installed distributions' map and the platform record (probed
     once here, so no child runs ``nvidia-smi``)."""
     from . import kept, ledger, namespace, rev, rundat, store, trace, txn, value  # noqa:
-    from .. import just  # noqa: - `@command` on a mounted function imports it in the body
+    from .. import do, just  # noqa: - `@command` on a mounted function imports just in the body
     from .env import platform_record
 
+    hooks.layer()                       # the Dat layer: a body's `Dat`, a dat run's world
     _dist_map()
     platform_record()
 
