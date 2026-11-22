@@ -1,4 +1,4 @@
-"""``dvc_dat.ledger``: the ledger, rebuilt to the value-space design (Ledger Module).
+"""``dvc_dat.ledger``: the ledger, rebuilt to the value-space design.
 
 One logical store: every fact is a quad ``(rev, subject, predicate, object)``;
 every read is a function of a ``Rev``; every write is a ``Transaction``;
@@ -17,11 +17,11 @@ process) or sandboxed (under a ``db/mount/<prefix>``, in a worker).
 ``dvc_dat.ledger.hooks`` when it is imported, so a dat is a ``Value`` the moment ``Dat`` exists.
 
 The environment is found by discovery; ``set_env_provider``, ``Env`` and
-``Checkout`` are the test suite's seam only (A51), importable by name.
+``Checkout`` are the test suite's seam only, importable by name.
 """
 
 from .code import Code
-from .env import Checkout, Env, set_env_provider  # noqa: (the test seam, importable by name)
+from .env import Checkout, Env, set_env_provider  # noqa: F401  (the test seam, importable by name)
 from .errors import (AliasLoop, ConfinedNetwork, ConfinedProcess, ConfinedWrite, Differed, Exists, FactTooLarge, LedgerError, LockTimeout, Multiple, NotClean, NotCopied, NotEvaluated, NotPinned,
                      SealBroken, SpecOnly, Undeclared, Unlocked, Unindexed,
                      UnmountedImport, UntracedRead)

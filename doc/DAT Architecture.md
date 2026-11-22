@@ -107,6 +107,4 @@ reads no `_spec_.yaml` beyond checking its `dat.kind` on load.
 - The dat half's guides: [Concepts](concepts.md),
   [Spec Format](spec-format.md), [Mounts](mount-commands.md),
   [Command Line](cli.md).
-- The design pages live in the project's design vault, found by name:
-  ** Ledger Module**, ** Eval**, ** Versions**,
-  ** Values**.
+- The design choices and the reason for each: [DAT Design Notes](Design/DAT%20Design%20Notes.md).

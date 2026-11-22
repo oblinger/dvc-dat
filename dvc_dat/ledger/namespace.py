@@ -232,7 +232,7 @@ def mounted_commands(rev: "Rev") -> Iterator[Tuple[str, Dict[str, str], Path]]:
 
 
 class LedgerNamespace(Namespace):
-    """The namespace of a ledger (1051): names resolve through its ``db/mount`` rows.
+    """The namespace of a ledger: names resolve through its ``db/mount`` rows.
 
     ``rev.ns`` is the one at a revision, ``t.ns`` the one at a transaction's ``previous_rev``, and
     ``Dat.manager.ns`` in a project whose ``.datconfig.yaml`` names a ledger the one at the head

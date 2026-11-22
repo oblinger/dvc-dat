@@ -12,10 +12,10 @@ and an earlier ``db/copied-from`` stay behind. The subject is the source's, so a
 stored spilled there is judged by this ledger's settings at commit: its bytes brought when it spills here
 too, else written inline.
 
-A copy follows the value's subdats (252): each ``db/subdat/<relpath>`` row's child is copied with it, and
+A copy follows the value's subdats: each ``db/subdat/<relpath>`` row's child is copied with it, and
 the child's subdats in turn, all in this revision. ``skip`` declines some, by relative-path suffix from the copied
 value (``Transaction.copy``): a declined child is not copied, and the parent's row for it here becomes the global
-reference ``str:<ledger>@<rev>:<child subject>`` to the original ('s ``load`` grammar), which ``dat.load``
+reference ``str:<ledger>@<rev>:<child subject>`` to the original (the ``load`` grammar), which ``dat.load``
 reads on that ledger. A ``str:declined`` row, or such a reference, travels as it is. The rows are outside the
 parent's hash, so what happens to its subdats never moves it.
 
@@ -304,7 +304,7 @@ def _claims(t: "Transaction", plan: _Plan, new: Dict[str, Any], safe: bool) -> N
 
 
 def skipped(skip: Optional[Iterable[str]]) -> Tuple[str, ...]:
-    """The suffixes a copy declines: ``None`` is ``SKIP``, ``()`` none, any other adds to ``SKIP`` ('s rule)."""
+    """The suffixes a copy declines: ``None`` is ``SKIP``, ``()`` none, any other adds to ``SKIP`` (the rule)."""
     if isinstance(skip, str):
         raise TypeError(f"skip takes relative-path suffixes, a tuple or list, not the str {skip!r}")
     if skip is None:

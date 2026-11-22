@@ -4,24 +4,24 @@ Every user-visible change to `dvc_dat`, newest first.
 
 ## Versioning
 
-[Semver](https://semver.org). A major marks a different DAT and is cut only by the owner, never by an agent: 1.x is the original DAT, 2.x is DAT with the ledger, 3.x is DAT with the `${…}` grammar on OmegaConf and Hydra's command line (1519). A minor is a notable capability, one per run of related changes and cut by a release PR, not per feature PR. Everything else is a patch. `__version__` lives in `dvc_dat/__init__.py`.
+[Semver](https://semver.org). A major marks a different DAT and is cut only by the owner, never by an agent: 1.x is the original DAT, 2.x is DAT with the ledger, 3.x is DAT with the `${…}` grammar on OmegaConf and Hydra's command line. A minor is a notable capability, one per run of related changes and cut by a release PR, not per feature PR. Everything else is a patch. `__version__` lives in `dvc_dat/__init__.py`.
 
 ## Unreleased
 
-- **A hand seal records `platform/record` beside `platform`.** As a run's entry has since 1474: the full platform record (card, driver, CUDA, torch, CPU) of the machine `v.seal()` ran on, when the environment has one; an environment that knows only its tag writes `platform` alone. The record enters the subject, so the same bytes sealed on two machines whose records differ are two subjects. Memo lookups are unchanged.
-- **`DatManager.below(name)` and `DatManager.standing_of(name)`: the per-dat steps of a seal's trim and standing walk, overridable (additive).** `roots` reads each entry's own list through `below`, and the standing walk each input's standing through `standing_of`; behaviour is unchanged. A manager that holds a dat's record elsewhere (a consumer's folded assets ledger) overrides those two instead of copying `roots`.
+- **A hand seal records `platform/record` beside `platform`.** As a run's entry already does: the full platform record (card, driver, CUDA, torch, CPU) of the machine `v.seal()` ran on, when the environment has one; an environment that knows only its tag writes `platform` alone. The record enters the subject, so the same bytes sealed on two machines whose records differ are two subjects. Memo lookups are unchanged.
+- **`DatManager.below(name)` and `DatManager.standing_of(name)`: the per-dat steps of a seal's trim and standing walk, overridable (additive).** `roots` reads each entry's own list through `below`, and the standing walk each input's standing through `standing_of`; behaviour is unchanged. A manager that holds a dat's record elsewhere (a folded assets ledger, say) overrides those two instead of copying `roots`.
 - **A sealed blob never shares an inode with a working or materialised file (fix).** `put_path` hardlinked a sealed folder's files into the art store, and `get_to` hardlinked blobs into `art/dats/<name>/`, so an in-place write to either file (a rolling `Dat.save()` rewriting `_result_.yaml`, an editor saving a page) changed the blob under its name: two blobs of a resealed document were lost so. `store.place` now clones copy-on-write where the filesystem can (APFS `clonefile`, Linux reflink: no disk), else copies in blocks, mode and mtime carried over as stat'ed before the bytes are read; its `link=` and `clone_ok=` arguments are gone. A staged encoding is moved into place by rename (`ArtStore.put_staged`). On a filesystem with no clone (ext4) `seal(L, name=...)` writes each part twice (the blob, the view at the name), where it linked before. A load by name skips re-hashing a view file only when it stands as recorded at placement (inode, size, mtime, ctime, in `<art>/stamps/`), and re-places a view file that is its blob's own inode. New `ArtStore.mismatched()`: the blobs whose bytes no longer hash to their name. New `ArtStore.detach(dry_run=)`: every blob still hardlinked to another file (placed before this fix) gets an inode of its own, bytes, mode and mtime unchanged; run it once per store. A corrupt blob loaded into a fresh view is reported as corrupt, by path. Known and left: `DatManager.save_artifact(link=True)` still hardlinks (opt-in); a view at a hash (no name) is never checked on load; outside `Kept`, a placed file is not flushed before its rename.
 
 ## 3.2.0 — 2026-11-16
 
-The ledger spill (#312 and #313), cut as a minor on agreement 2026-11-16 ("go ahead and do a minor version number advancement"). Nothing to migrate: existing rows read as before, and a ledger with neither setting spills at the default.
+The ledger spill (#312 and #313), cut as a minor. Nothing to migrate: existing rows read as before, and a ledger with neither setting spills at the default.
 
 - **A ledger spills a large value to the artifact store; two settings per ledger, `db/spill-threshold` and `db/max-fact` (additive).** A value whose encoded size is over the threshold (default 65536 bytes, floor 128) is stored in its row as `spill:<str|json>:<sha256>:<size>` and its bytes go to the art store by hash, pushed to the values URI with the transaction (`dvc_dat/ledger/spill.py`). A value over `db/max-fact` (default none) is refused with `FactTooLarge`, nothing written; a max at or below the threshold means the ledger never spills. A single get (`rev[s, p]`, `rev.get`, `v.preds[p]`) returns the real value; `all`, `history`, `select`, `rev[s]` and iterating preds return a `Spilled` (`tag`, `hash`, `size`, `load()`). **A query cannot filter on a spilled value except by whole-value equality**, matched by hash. `db/` rows are never spilled or refused; a copy re-judges each value against the destination's settings.
 - **A value spilled inside a sandboxed function body reaches the values URI (#313; tests only).** A body's seal, a nested run under the same or another mount and a draft saved into a parent transaction each push the spilled bytes; a body's own transaction that would spill is refused with nothing written.
 
 ## 3.1.2 — 2026-11-15
 
-`rev.reduce` and `@dat.reduce_fn` (#305 and #310), the fix to a nested sandboxed run's module credit (#306) and the memo-hit cost fix (#309), cut as a patch on agreement 2026-11-15 ("just treat it as another patch"). Nothing to migrate.
+`rev.reduce` and `@dat.reduce_fn` (#305 and #310), the fix to a nested sandboxed run's module credit (#306) and the memo-hit cost fix (#309), cut as a patch. Nothing to migrate.
 
 - **`rev.reduce(name, over=[...], **keys)` and `@dat.reduce_fn`: a reduce over a set of values, incremental by merging the results of disjoint subsets already reduced (additive).** A reduce function is marked `@dat.reduce_fn` (`dvc_dat.dat`; `reproducible=` as on `@dat.fn`), `f(rev, *, accs, more, **keys) -> R`: `accs` are earlier results of `f` itself, same other keys, over pairwise-disjoint subsets of the ask, loaded (`[]` on a first step); `more` the inputs none of them covers, sorted, a `Value`/`Ref` loaded. It is the add-plus-merge shape of Spark's `aggregate` or Flink's `AggregateFunction` in one function, and its result may be any type. The decorator checks at definition that `accs` and `more` are keyword parameters and refuses `acc`; a `@dat.fn` taking `accs`, or `acc` beside `more`, is refused pointing to it; `rev.reduce` of anything else and `rev.run` of a reduce function are `TypeError`. Each step is one memo entry keyed by the sorted set, `db/keys` = `{"over": [...sorted], **keys}`, an input's identity its `ref:` or its canonical JSON, so the order never makes a second entry. An exact entry is a hit, nothing run; else among the function's entries with the same other keys whose `over` is a proper subset of the ask and that hold, greedily the largest (ties newest seal), then the largest disjoint from all picked, and so on, are `accs`, and the function runs once. A step carries `db/reduce/from` (the `accs` entries' subjects, a sorted JSON list, `[]` for none; a bare subject from an earlier build reads as a one-element list) and `db/reduce/more` (the inputs it added); each acc's dependencies join its trace. `fresh=True` reduces the whole set from scratch, the author's check of the law `f(accs=[f(A), f(B)], more=C) == f(accs=[], more=A | B | C)` by `same_as`. New `just reduce NAME over=A,B,C k=v`; `just why` prints a step's `reduced from:` (each acc) and `more:`. Docs: DAT Ledger § Reduce; demo-etl § Two reports merged.
 - **A memo hit's cost no longer grows with the ledger; on Postgres it is ~22 round trips, not ~440 (fix).** `lookup` read two rows for every memo entry sharing the call's `db/keys`, whatever its function: 91 metrics keyed on one run's line-up made each hit read ~190 entries' rows, twice over (the line-up's own lookup), 444 Postgres round trips, 22 s through a Cloud SQL proxy at rev 100, growing with every entry. It now intersects the function's entries (`db/fn`, indexed) with the keys' first. A Postgres store answers a read at or below a revision it has seen committed (`top()` on its own connection) from a bounded in-process cache after its first round trip (`pgstore.CACHE_ENTRIES`, `CACHE_MAX_RESULT`): rows are only appended, a revision in one transaction, so such a read never changes; a read through an open write transaction is never kept. New `env.pinned()`: one memo lookup, and one `mnt.` name's resolution, discover the environment once (made again when a module was imported since), not nine times, each a few git calls. Measured on `dev_job26` (rev 100, 91 metrics of one game): a hit 22 s / 444 SQL before, ~3 s / 22 SQL after. Nothing stored changes; nothing to migrate.
@@ -29,22 +29,22 @@ The ledger spill (#312 and #313), cut as a minor on agreement 2026-11-16 ("go ah
 
 ## 3.1.1 — 2026-11-15
 
-The Postgres object-index fix, the patch the maintainer approved 2026-11-15 ("you can go ahead and upgrade the patch number for this"); it also carries the URI-scheme backends and `--dry-run`'s spec, landed after 3.1.0 and held for this cut. Each Postgres ledger runs `python -m dvc_dat.ledger.pgstore migrate <uri>` once.
+The Postgres object-index fix, cut as a patch; it also carries the URI-scheme backends and `--dry-run`'s spec, landed after 3.1.0 and held for this cut. Each Postgres ledger runs `python -m dvc_dat.ledger.pgstore migrate <uri>` once.
 
 - **A Postgres ledger stores an object of any size: its indexes hold `md5(object)` (patch).** Postgres refuses a btree entry over 8191 bytes, and `quads_po (predicate, object, rev)` indexed every object, so a sandboxed call's code record (`db/modules`, ~20 KB) failed to commit on any Postgres ledger: `index row requires 19728 bytes, maximum size is 8191 (COPY quads)`. `quads_po` is now `(predicate, md5(object), rev)` and a `db/index` partial index `(md5(object), subject, rev)`; an object lookup reads `md5(object) = md5(%s) AND object = %s`, still an index probe. SQLite is unchanged. New `pgstore.migrate(uri)` and `python -m dvc_dat.ledger.pgstore migrate URI [URI ...]`: rebuilds a pre-3.1.1 ledger's object indexes in one transaction under the write lock, names kept, idempotent; needs the table's owner. Migration: run it once on each Postgres ledger; until then the ledger works as before, big objects still refused.
 - **`x TARGET --dry-run` prints the resolved spec after the call.** When `TARGET` is a spec, each point's call line is followed by the spec that line would create, as YAML in the spec's key order: its `dat.base` chain merged, the line's overrides and fixed arguments applied, every `${…}` resolved (`expand_spec`; nothing written). Outside a ledger a `${unique:}` in `dat.name` shows as its first value (`exp`), the run counting it when it places the dat (`exp_4`); a ledger probes it. Through a ledger the same, for a dat spec; a function's dry run is the call alone, as before. A spec that does not resolve exits 1 with one line. A script reading `--dry-run`'s single line reads the first line.
-- **Ledger backends are registered by URI scheme: `triples` and `values` (breaking, no version bump until the owner cuts one).** A ledger carries two URIs. Its location is the triples URI: a folder (also `sqlite://<folder>`) or `postgresql://…`, opened by the backend `register_triples(scheme, factory)` names, `factory(uri, create, overlay)` returning a `Store`. Where its bytes live beyond this machine is the values URI, the row `(db, db/values, <uri>)` in the ledger itself (`Ledger.values`; `Ledger.triples` the other), served by the backend `register_values(scheme, factory)` names, `factory(uri)` returning a `Values`: `has(hash)`, `pull(hash, path)`, `push(path, hash)`. Built in: `sqlite`, `postgresql`/`postgres`, and `file` (`file:///abs/folder`, bytes at `sha256/<2>/<hash>`, `backends.blob_path`). A scheme nothing registered is `LedgerError` listing what is. New config keys: `backends:`, dotted modules imported on a scheme miss so a fresh process has them, and `cache:`, the root under which a non-folder ledger caches its bytes (`<cache>/<ledger name>/art`; `DAT_CACHE` overrides; neither is `LedgerError`). A save pushes before it takes the write lock; a miss pulls from the values URI at the ledger's top. New module `dvc_dat.ledger.backends`. **Removed:** the `?art=<folder>` parameter of a Postgres ledger (now `LedgerError` naming the replacement); the value stores of whole: `register_store`, `Remote`, `dvc_dat.ledger.remote` (`blob_name`), the `(db, db/store, <name>)` row and each value's `db/store` row (rows already written are inert), `local`, `DAT_STORE_LOCAL`, the cloud metadata probe and `stores:` in the config (now `LedgerError`); `pgstore.is_dsn`. Migration: drop `?art=` from every Postgres location (config `root:`, registry `ledger/location` rows, `DAT_LEDGER`) and set `cache:` or `DAT_CACHE` to the folder whose `<name>/art` the old `art=` was; replace `register_store(name, f)` by `register_values(scheme, f)` in a module listed under `backends:`, and each ledger's `db/store` row by `(db, db/values, <uri>)` once its bytes are at that URI.
+- **Ledger backends are registered by URI scheme: `triples` and `values` (breaking, no version bump until the owner cuts one).** A ledger carries two URIs. Its location is the triples URI: a folder (also `sqlite://<folder>`) or `postgresql://…`, opened by the backend `register_triples(scheme, factory)` names, `factory(uri, create, overlay)` returning a `Store`. Where its bytes live beyond this machine is the values URI, the row `(db, db/values, <uri>)` in the ledger itself (`Ledger.values`; `Ledger.triples` the other), served by the backend `register_values(scheme, factory)` names, `factory(uri)` returning a `Values`: `has(hash)`, `pull(hash, path)`, `push(path, hash)`. Built in: `sqlite`, `postgresql`/`postgres`, and `file` (`file:///abs/folder`, bytes at `sha256/<2>/<hash>`, `backends.blob_path`). A scheme nothing registered is `LedgerError` listing what is. New config keys: `backends:`, dotted modules imported on a scheme miss so a fresh process has them, and `cache:`, the root under which a non-folder ledger caches its bytes (`<cache>/<ledger name>/art`; `DAT_CACHE` overrides; neither is `LedgerError`). A save pushes before it takes the write lock; a miss pulls from the values URI at the ledger's top. New module `dvc_dat.ledger.backends`. **Removed:** the `?art=<folder>` parameter of a Postgres ledger (now `LedgerError` naming the replacement); the earlier value stores whole: `register_store`, `Remote`, `dvc_dat.ledger.remote` (`blob_name`), the `(db, db/store, <name>)` row and each value's `db/store` row (rows already written are inert), `local`, `DAT_STORE_LOCAL`, the cloud metadata probe and `stores:` in the config (now `LedgerError`); `pgstore.is_dsn`. Migration: drop `?art=` from every Postgres location (config `root:`, registry `ledger/location` rows, `DAT_LEDGER`) and set `cache:` or `DAT_CACHE` to the folder whose `<name>/art` the old `art=` was; replace `register_store(name, f)` by `register_values(scheme, f)` in a module listed under `backends:`, and each ledger's `db/store` row by `(db, db/values, <uri>)` once its bytes are at that URI.
 
 ## 3.1.0 — 2026-11-10
 
-The read guard, the one minor the maintainer approved on 2026-11-10; it also carries `dat.defaults`' removal, landed hours after 3.0.0 and held for this cut.
+The read guard, cut as a minor; it also carries `dat.defaults`' removal, landed hours after 3.0.0 and held for this cut.
 
 - **A read guard on named ledgers (minor).** New `dvc_dat.ledger.register_read_guard(guard)`: `guard(name)` runs before `ledgers[name]`, `ledgers.<name>`, `dat.at` and `dat.load` open the ledger `name`, and refuses by raising; in a sandboxed body too, where it crosses by its import path and is imported at the first named open. One per process; `None` removes it; a guard its import path does not find is `TypeError`.
-- **`dat.defaults` is gone; a spec's own `dat.kwargs` are its defaults (1519, superseding decision A2; breaking, no version bump until the owner cuts one).** Two places for a default (`dat.kwargs` and `dat.defaults`, joined by `${oc.select:…}`) was one too many: the spec's `dat.kwargs` are the defaults, the keywords of `run`/`create` override them key by key, the stored spec holds the merged `dat.kwargs`, and a template reads `${dat.kwargs.x}`. A value a template reads that is not an argument of the function lives under any plain node (`params.tag`, read `${params.tag}`). A spec carrying `dat.defaults` is `ValueError` at create naming the change. **Removed:** `core.DAT_DEFAULTS`. Migration: move each `dat.defaults.x` to `dat.kwargs.x` (or a plain node), and `${oc.select:dat.kwargs.x,${dat.defaults.x}}` to `${dat.kwargs.x}`. Docs: README, concepts, expand, spec-format, DAT Class API, DAT Manager API.
+- **`dat.defaults` is gone; a spec's own `dat.kwargs` are its defaults (superseding an earlier decision; breaking, no version bump until the owner cuts one).** Two places for a default (`dat.kwargs` and `dat.defaults`, joined by `${oc.select:…}`) was one too many: the spec's `dat.kwargs` are the defaults, the keywords of `run`/`create` override them key by key, the stored spec holds the merged `dat.kwargs`, and a template reads `${dat.kwargs.x}`. A value a template reads that is not an argument of the function lives under any plain node (`params.tag`, read `${params.tag}`). A spec carrying `dat.defaults` is `ValueError` at create naming the change. **Removed:** `core.DAT_DEFAULTS`. Migration: move each `dat.defaults.x` to `dat.kwargs.x` (or a plain node), and `${oc.select:dat.kwargs.x,${dat.defaults.x}}` to `${dat.kwargs.x}`. Docs: README, concepts, expand, spec-format, DAT Class API, DAT Manager API.
 
 ## 3.0.0 — 2026-11-07
 
-The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the entries below, each with its migration. a consumer's migration is its PR.
+The changeover to OmegaConf inside, Hydra in front: the entries below, each with its migration.
 
 - **The docs say the new grammar.** The API pages, `DAT Dat`, `DAT Ledger`, how-to, mount-commands and the README (the install tiers: `expand`, `hydra`, `tools`, `excel`) read `${…}`, the tiers and the command line's overrides; the demo notebooks are re-executed.
 - **The command line speaks Hydra's override grammar (breaking).** `x TARGET [ARG ...] [OVERRIDE ...] [-m]` (`just run`): `KEY=VALUE` with today's `arg_value` on every install, an undotted key `dat.kwargs.KEY`, a dotted key a path from the spec's root; with the new extra `hydra = ["hydra-core>=1.3", "dvc-dat[expand]"]`, Hydra's `OverridesParser` reads `+k=v` (add), `++k=v`, `~k` (delete), choices `a,b` and sweeps `range(…)`, and `-m` runs one dat per point (on a ledger one `rev.run` per point, a point computed before a `hit`). Without the extra a word in that grammar is refused by name. An override's value is spec text: `${ns:asset.ocr}` resolves at create. **Removed:** `--set`, `--json`. Migration: `--set a.b=v` → `a.b=v`; a one-segment top-level key has no spelling yet.
@@ -94,7 +94,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
 ## 2.62.0 — 2026-11-05
 
 - **A value's encoding is deterministic and lossless.** The rule is on `Value` and in [DAT Ledger](doc/DAT%20Modules/ledger/DAT%20Ledger.md) § Value Interface, and `tests/ledger/test_value_encoding.py` measures `Value.Blob`, `Value.Table`, `Dat` and `Code` against it; what each breaks today is `xfail(strict=True)`. Docs and tests: no encoding changed.
-- **A sandboxed body reads other registered ledgers (minor).** `ledgers.<name>`, `dat.at("<name>@<rev>")` and `dat.load("<name>@<rev>:<value>")` work in a sandboxed function, SQLite and Postgres, over the caller's `ledgers:` section, which crosses to the worker with the call. The handle is read-only (`Ledger.read_only`): `Transaction` refuses it, its connections are read-only, and `rev.run` on it is a lookup, a miss `ConfinedWrite`. Each value or run read is a `foreign:` item with its `<ledger>@<rev>`; a raw row is untracked; a memo hit is unchanged. A `Dat` read so is rebuilt in the child, nothing placed on that ledger (`ReadOnlyArt`, `ArtStore.dats`). A `Ref` or sealed `Value` key on another ledger now works in the worker: it crosses with its location and revision. An unsaved `Value` stays refused as a key (Q4). `Ledger(<location>)` in a body stays `ConfinedWrite`.
+- **A sandboxed body reads other registered ledgers (minor).** `ledgers.<name>`, `dat.at("<name>@<rev>")` and `dat.load("<name>@<rev>:<value>")` work in a sandboxed function, SQLite and Postgres, over the caller's `ledgers:` section, which crosses to the worker with the call. The handle is read-only (`Ledger.read_only`): `Transaction` refuses it, its connections are read-only, and `rev.run` on it is a lookup, a miss `ConfinedWrite`. Each value or run read is a `foreign:` item with its `<ledger>@<rev>`; a raw row is untracked; a memo hit is unchanged. A `Dat` read so is rebuilt in the child, nothing placed on that ledger (`ReadOnlyArt`, `ArtStore.dats`). A `Ref` or sealed `Value` key on another ledger now works in the worker: it crosses with its location and revision. An unsaved `Value` stays refused as a key. `Ledger(<location>)` in a body stays `ConfinedWrite`.
 - **`rev.last_rev(*pattern, default=None, since=None)`.** The `Rev` of the last row matching a pattern at or before `rev`, removes included: `history(*pattern)[-1].rev` without decoding. `L.at(412).last_rev("game/G1").id`.
 - **Fix: fetching a value's bytes from its store inside a sandboxed body.** The fetch's own folder and temp file went through the write hook; the whole fetch is now the ledger's machinery.
 - **The Rerunning tutorial.** `demo-rerunning`: a past revision read, today's code over it, a sweep through `L.revs`, what a sweep recomputes, and a value rerun from its pinned commit. Docs only.
@@ -193,7 +193,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
 
 ## 2.42.1 — 2026-10-31
 
-- **No legacy ledgers: the branches that read older forms are removed (ruling; patch).** Ruled by: nothing in an existing ledger or store is retained, so the new form is the only form. Removed: (1) `_hash_dat`'s 2.x rule (every file as bytes, name included, when `_result_.yaml` lacks `dat.hash: functional`): every dat hashes by the functional rule, so a 2.x hash fails `verify()` and a verifying load is `ValueError`; (2) `_standing_of`'s 2.13 rule (`dat.rolling`, `dat.referenceable`, sealed inferred from `dat.run_time` or `$MANUAL`): a results file with no stamped `dat.standing` is `open`, `rolling` when its spec demands it; (3) `art:` names (`ART_PREFIX`, `_art_key`): `load("art:x")` is a plain name, `KeyError` when no dat or artifact holds it; (4) a 2.13 sidecar's singular `name`: `reindex()` keys `names` only; (5) `_earned` reading a run record from a dat's own results (pre-3.0): a dat with no `run/` has no run record to cap it. Docs: `concepts.md`, `spec-format.md`, `DAT Dat`, `DAT Manager API`. Migration: none; a ledger or store written before this is not read.
+- **No legacy ledgers: the branches that read older forms are removed (patch).** Nothing in an existing ledger or store is retained, so the new form is the only form. Removed: (1) `_hash_dat`'s 2.x rule (every file as bytes, name included, when `_result_.yaml` lacks `dat.hash: functional`): every dat hashes by the functional rule, so a 2.x hash fails `verify()` and a verifying load is `ValueError`; (2) `_standing_of`'s 2.13 rule (`dat.rolling`, `dat.referenceable`, sealed inferred from `dat.run_time` or `$MANUAL`): a results file with no stamped `dat.standing` is `open`, `rolling` when its spec demands it; (3) `art:` names (`ART_PREFIX`, `_art_key`): `load("art:x")` is a plain name, `KeyError` when no dat or artifact holds it; (4) a 2.13 sidecar's singular `name`: `reindex()` keys `names` only; (5) `_earned` reading a run record from a dat's own results (pre-3.0): a dat with no `run/` has no run record to cap it. Docs: `concepts.md`, `spec-format.md`, `DAT Dat`, `DAT Manager API`. Migration: none; a ledger or store written before this is not read.
 
 ## 2.42.0 — 2026-10-31
 
@@ -214,7 +214,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
 
 ## 2.40.1 — 2026-10-29
 
-- **A `ledgers:` section no longer makes the project a ledger-namespace project; `namespace: ledger` does (patch).** In 2.40.0 the presence of `ledgers:` made `ns` a `LedgerNamespace`, which refuses `Dat.ns.mount`, so a project whose `manager:` mounts its own names (a consumer's `ConsumerManager`) failed at import once it listed its ledgers. Now: `ledger: <location>` alone still gives the ledger namespace (no existing project changes); `ledgers:` alone keeps the plain `Namespace`, and `x TARGET` is the bare run there; `ledgers:` with the new key `namespace: ledger` gives the ledger namespace and the ledger-run `x`. `L`, `Ledger()` and `ledgers.<name>` resolve exactly as before in every case. `namespace:` takes only `ledger`; another value, or `namespace: ledger` naming no ledger, is `ValueError`. Docs: `DAT Ledger` § Many ledgers, `DAT Dat` § Configuration, `cli.md`. Migration: a 2.40.0 project that relied on `ledgers:` for its ledger namespace adds `namespace: ledger`.
+- **A `ledgers:` section no longer makes the project a ledger-namespace project; `namespace: ledger` does (patch).** In 2.40.0 the presence of `ledgers:` made `ns` a `LedgerNamespace`, which refuses `Dat.ns.mount`, so a project whose `manager:` mounts its own names (a custom `DatManager` subclass) failed at import once it listed its ledgers. Now: `ledger: <location>` alone still gives the ledger namespace (no existing project changes); `ledgers:` alone keeps the plain `Namespace`, and `x TARGET` is the bare run there; `ledgers:` with the new key `namespace: ledger` gives the ledger namespace and the ledger-run `x`. `L`, `Ledger()` and `ledgers.<name>` resolve exactly as before in every case. `namespace:` takes only `ledger`; another value, or `namespace: ledger` naming no ledger, is `ValueError`. Docs: `DAT Ledger` § Many ledgers, `DAT Dat` § Configuration, `cli.md`. Migration: a 2.40.0 project that relied on `ledgers:` for its ledger namespace adds `namespace: ledger`.
 
 ## 2.40.0 — 2026-10-29
 
@@ -225,18 +225,18 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
 
 - **The ledger verbs ship in the package: `just values`, `value`, `history`, `why`, `set`, `index`, `bump` (minor).** `dvc_dat.just` carries them beside `run` and `mounts`, each `python -m dvc_dat.ledger.recipes VERB ARGS` (the module was the demo folder's `ledger_recipes.py`), so a project importing the file has them, and one that keeps a recipe of the same name calls the module from a hand recipe. The interpreter is `$DAT_PYTHON`, else `.venv/bin/python` beside the justfile, else `python3`. A refusal prints `<Error>: <message>` and exits 1; no verb exits 2. The demo folder's `justfile` and `ledger_recipes.py` are gone; ledger-just, q-cli and demo-etl import the package's file. A project justfile that imports `dvc_dat.just` and defines one of the seven names now needs `set allow-duplicate-recipes`, or the hand recipe renamed. Docs: `cli.md` § The ledger verbs.
 - **The memo records the full platform at write and judges it by the ledger's memo policy at lookup (minor).** Every run's memo entry now stores, beside the short `platform` item, a `platform/record` item: OS, machine, full Python version, CPU model, and the NVIDIA card, driver, CUDA (torch's build) and torch versions when present (`null` when not), captured where the function ran (the sandbox worker for a mounted function). A lookup hits only when `policy(stored record) == policy(current record)`; the policy is named by the row `(db, db/memo-policy, <name>)`, written as `platform` by a new ledger's first transaction and read as `platform` when absent. Built-ins: `platform` (the default, byte for byte today's `<os>-<machine>-py<X.Y>`, so every existing entry keeps hitting) and `card` (platform, card and driver). Change it with `t.add("db", "db/memo-policy", "card")`; every entry, old or new, is then judged by the new policy. `register_policy(name, fn)` adds one in code (process-local; an unregistered name is `LedgerError` at the lookup). `deterministic=True` on `Fn.__call__` and `Rev.run` adds card and driver to the match for that lookup; `deterministic` joins the reserved control options, so a function key of that name goes through `kwargs=`. An entry written before this holds only `platform` and never matches a policy that reads another field. Each store handle keeps an in-memory index of the policy's reduction of every entry, stamped with the policy and rebuilt once when it changes; a pre-filter only. New entries' subjects differ from what the same run sealed before (the trace has one more item); old entries are untouched. Docs: `DAT Ledger` § Memoization and the platform.
-- **Deep scan round 4 leans (auto-resolved (A); patch).** Inline YAML: a mounted string is parsed only when its first line is `yaml` alone (`"""yaml\n...`); `format: yaml`, `yaml-based pipeline` and `YAML: 1` load as the strings they are (they loaded as `None`, `-based pipeline` and a `ParserError`). A bare folder on `sys.path` (a namespace package, no code) no longer blocks a mount of its name. The memo: a row read whose subject looks like another dependency item (`ref:thing`, `code/review`, `q:stuff`, `eval:x`, or a read of a `db/alias` row) is checked as the row read it is; before, it was a stale hit, a re-run on every call or an alias check; the item keys are unchanged. A memo key JSON would collapse into another call's is `TypeError`: a dict key that is not a `str`, a NaN or an infinity (`{1: 'a'}` and `{'1': 'a'}` shared one entry); a tuple is still its list. Migration: str keys for a dict.
+- **Deep scan round 4 leans (patch).** Inline YAML: a mounted string is parsed only when its first line is `yaml` alone (`"""yaml\n...`); `format: yaml`, `yaml-based pipeline` and `YAML: 1` load as the strings they are (they loaded as `None`, `-based pipeline` and a `ParserError`). A bare folder on `sys.path` (a namespace package, no code) no longer blocks a mount of its name. The memo: a row read whose subject looks like another dependency item (`ref:thing`, `code/review`, `q:stuff`, `eval:x`, or a read of a `db/alias` row) is checked as the row read it is; before, it was a stale hit, a re-run on every call or an alias check; the item keys are unchanged. A memo key JSON would collapse into another call's is `TypeError`: a dict key that is not a `str`, a NaN or an infinity (`{1: 'a'}` and `{'1': 'a'}` shared one entry); a tuple is still its list. Migration: str keys for a dict.
 - **Deep scan round 4, the items still open on 2026-10-29 (patch).** Core: `target_exists: overwrite` never deletes a folder holding the working directory, a dat folder, the artifact folder or the config's folder (`name: ..` or `.` emptied the project or the data folder), `ValueError` naming it; a namespace adopted by a second `DatManager` no longer re-homes the first (`m1.run` creates in `m1`); `Dat.manager.run(target, /, ...)`, so a keyword named `target` reaches the function or the spec's `dat.kwargs`; a named list merges in order (a name removed then given again is back) and a `remove: true` entry with nothing under it never reaches the stored spec; a folder entry (`train/fast.yaml`) is no longer hidden by a file of its first part (`train.yaml`); a numpy array mounted as a value loads; a name walked through something that is not a mapping is missing (`KeyError`, so `default=` answers), not `ValueError`; two loadables with one stem are refused by name (`KeyError`), not a `TypeError` from deep inside. Command line: the first word is the TARGET, never parsed (`x k=1` is `cannot load 'k=1'`, exit 2); a negative number (`-1`) is a fixed argument, not an unknown option; a mounted file that does not parse is one line on stderr, exit 2, and `x --list` lists the other names, marking it; `x --list` lists `mount(value=...)` names; `just run` with no `run:` key works from a project path holding a space. Ledger: a sandboxed call interrupted between request and reply (a `lock=` alarm) retires the warm server, so the next call no longer reads the previous call's reply; `os.open(rel, ..., dir_fd=fd)` in a sandboxed body is checked against the folder `fd` names, not the working directory; a transaction that committed stays committed when a post-commit hook raises (its state was left `committing`); a value class defined inside a function is `TypeError` at the seal (it sealed but never loaded); a transaction keyword is checked against its predicate's `db/type`, nothing written (the row landed and the read raised); a recorded dependency item that no longer parses is a miss, not a `JSONDecodeError` from the memo lookup.
-- **A nested run under another mount runs in a fresh child; an unsandboxed one nested in a sandboxed body is refused by name (leg 4; patch).** Inside a sandboxed body, a nested `run` of a function under the body's own mount still runs in-process (its loads its own entry's); one under another mount is asked for up the child's channel and runs in a fresh child forked from the warm server, as fresh as a top-level call, so it sees nothing the caller loaded or changed. A nested call of an unsandboxed (unmounted) function is `NotEvaluated`, naming the running body's mount and the function; before, it ran base-mode inside the worker or failed on its checkout.
-- **An idle sandbox server is retired (leg 6; patch).** The warm `python -I` server a sandboxed call forks from stops after `sandbox.IDLE_SECONDS` (600) with no call; the next call starts a fresh one. Before, it lived until the process exited.
-- **An unsandboxed body that reads a file of its repo outside the dats is refused: `UntracedRead` (leg 9, Eval § 5.3; patch).** While a base-mode (unmounted) function's body runs, a file of its repo checkout opened to read (`open`, `Path.read_text`, a library such as `yaml` reading it), outside the dat folders, the art stores, the ledger's folder and its `path` folder, raises `UntracedRead`: the `code/<repo>` commit vouches for the code it imports, not for a config it opens. Imports, the ledger's own reads and writes are unchecked; the interpreter's folders (a `.venv` inside the repo) are not the repo. Migration: mount the function (its reads are then traced by their bytes) or read the file through the ledger.
+- **A nested run under another mount runs in a fresh child; an unsandboxed one nested in a sandboxed body is refused by name (patch).** Inside a sandboxed body, a nested `run` of a function under the body's own mount still runs in-process (its loads its own entry's); one under another mount is asked for up the child's channel and runs in a fresh child forked from the warm server, as fresh as a top-level call, so it sees nothing the caller loaded or changed. A nested call of an unsandboxed (unmounted) function is `NotEvaluated`, naming the running body's mount and the function; before, it ran base-mode inside the worker or failed on its checkout.
+- **An idle sandbox server is retired (patch).** The warm `python -I` server a sandboxed call forks from stops after `sandbox.IDLE_SECONDS` (600) with no call; the next call starts a fresh one. Before, it lived until the process exited.
+- **An unsandboxed body that reads a file of its repo outside the dats is refused: `UntracedRead` (Eval § 5.3; patch).** While a base-mode (unmounted) function's body runs, a file of its repo checkout opened to read (`open`, `Path.read_text`, a library such as `yaml` reading it), outside the dat folders, the art stores, the ledger's folder and its `path` folder, raises `UntracedRead`: the `code/<repo>` commit vouches for the code it imports, not for a config it opens. Imports, the ledger's own reads and writes are unchecked; the interpreter's folders (a `.venv` inside the repo) are not the repo. Migration: mount the function (its reads are then traced by their bytes) or read the file through the ledger.
 - **A sandboxed body's `code` item holds the mounted files it opens and every module it imports (legs 7 and 8; patch).** A mounted file a body opens to read (`open`, `Path.read_text`, a library reading it), a config or a yaml beside its module, is in its `code` item by its bytes, as a file read through `ns.load` already was, so an edit to it is a miss, not a stale hit. A nested run's `code` item now holds a module its caller loaded first (a third-party module, a mounted one imported by name), with what that module's first import pulled in; before, only modules new to the process counted, so the nested entry missed them. Entries sealed before this keep their old item: re-run to replace it.
 - **Deep scan round 4 questions, the five that are bug fixes (patch).** A sandboxed body's `code` item now holds every mounted file it read through the namespace (a yaml/json spec, a `.py` literal) by its bytes, beside the modules it imported, so a committed edit to such a file is a miss, not a stale hit; a run that reads none keeps its memo key, and an entry sealed before this keeps its old item (re-run to replace it). A mounted function decorated by an import alias of `ledger_fn` (`from dvc_dat.ledger import ledger_fn as lfn`) is a ledger function (`kind` `"ledger"`), not a dat's run function. `--set` / `--json` set the key they name, in order, as cli.md says: a dict or a list replaces what the key held (`--json cfg={}` empties `cfg`; a named list is no longer merged by name); `--set a.b=…` under a scalar `a` the template holds is a command-line error. `.dat/targets.just` sets `allow-duplicate-recipes` (unless the justfile does), so a hand recipe added after the file named it parses and wins instead of breaking every `just` line, and the next rewrite skips it; hand recipes are found by `just --dump`, by body. `by=` a dict that would not read back as written (a non-str key, a tuple) is `TypeError`, as a NaN is.
 - **Deep scan round 4 fixes (patch).** Namespace: a dotted name with a `/` segment no longer reads outside its mount (also from a sandboxed body); a folder mounted at a dotted `at` answers to its names; a remount serves the new file, not a cached one or a value mounted there; a `null` in a mounted file loads as `None`; `t.ns.mount` refuses an `at` no dotted name can reach. Ledger: a refused commit drops its bytes while it holds the write lock, and an interrupt after COMMIT never drops them; `t[s] = {...}` with a refused key writes nothing; a `lock=` body restores the caller's `ITIMER_REAL`; one body running a package at two versions moves the clock to the higher; `subjects` keeps row order past 10**6 rows in one revision; a NaN or infinity in a stored JSON row or `by=` is `TypeError`; `Ledger(create=True)` refuses a `.datconfig.yaml` that is not a mapping; `Ledger("")` is `TypeError`. Core: forking a dat (`run(dat, k=v)`) always lands beside it, whatever its `target_exists` (an `overwrite` parent was wiped, a `use` parent came back unrun), and keeps its stored braces literal; `create` with `overwrite` wipes the old folder only once the new spec is made, and drops the old cached object; a `dat.base` cycle is `ValueError`; `save()` of a `_spec_.json` dat works; `arg_value` keeps padded text, `1e999` and over-deep JSON as typed; a dotted `--set` under a scalar is `ValueError`.
 
 ## 2.38.0 — 2026-10-27
 
-- **The code clocks' predicates are under `db/`: `db/repo/<repo> db/commit` and `db/repo/<repo>/<package> db/version` (B).** Every predicate the ledger writes or interprets carries `db/`; these two were the bare exceptions. Subjects are unchanged. As `db/` predicates they are fixed at `one`, hidden from `preds()`, kept by `t[s] = {...}`, and skip the `db/type` check. The seal's clock advance, `clean=True`'s `NotClean` check, the docs (`DAT Ledger` § Versioning) and the demo sheets read the new names. **No alias, no migration:** a ledger holding bare `commit` / `version` clock rows is not read; `clean=True` against it raises `NotClean` (no `db/commit`) until the next clean run writes the clocks. Migration: `rev["db/repo/r", "commit"]` → `rev["db/repo/r", "db/commit"]`; `rev["db/repo/r/p", "version"]` → `rev["db/repo/r/p", "db/version"]`. User `version` / `commit` predicates (`bump`, `db version`) are untouched.
+- **The code clocks' predicates are under `db/`: `db/repo/<repo> db/commit` and `db/repo/<repo>/<package> db/version` .** Every predicate the ledger writes or interprets carries `db/`; these two were the bare exceptions. Subjects are unchanged. As `db/` predicates they are fixed at `one`, hidden from `preds()`, kept by `t[s] = {...}`, and skip the `db/type` check. The seal's clock advance, `clean=True`'s `NotClean` check, the docs (`DAT Ledger` § Versioning) and the demo sheets read the new names. **No alias, no migration:** a ledger holding bare `commit` / `version` clock rows is not read; `clean=True` against it raises `NotClean` (no `db/commit`) until the next clean run writes the clocks. Migration: `rev["db/repo/r", "commit"]` → `rev["db/repo/r", "db/commit"]`; `rev["db/repo/r/p", "version"]` → `rev["db/repo/r/p", "db/version"]`. User `version` / `commit` predicates (`bump`, `db version`) are untouched.
 
 ## 2.37.1 — 2026-10-27
 
@@ -340,16 +340,16 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
 ## 2.19.1 — 2026-10-21
 
 - **With a `ledger:` line, `just run` runs through the ledger**. `x TARGET k=v …` is `rev.eval` of the ledger function TARGET names: a dotted function, a mounted name, or a spec file (`.yaml`/`.json`) whose `main` names it, the line's keys over the file's (`--set`/`--json` update a spec's). Found if computed before from the same inputs by the same code, else run and sealed; it prints `hit` or `ran`, the value and its preds. `alias=NAME` names the result (`path=`). A target that is not a ledger function is refused, positional arguments too; without a `ledger:` line nothing changes. `.datconfig.yaml` accepts the ledger's keys `ledger:` and `mounts:` (a ledger project's config was refused by `DatManager.load_dat_config`).
-- **`@command` and `.dat/targets.just`** (A64, A65, A67). `from dvc_dat.just import command`; `@command(args="k=…", help="…")` marks a function a command (a spec by `command: true` or `command: {args, help}`), `args` at most 24 characters and `help` one or two lines of at most 56, else `ValueError` at import. A justfile holding `import? '.dat/targets.just'` gets one recipe per mounted command, written beside `.datconfig.yaml` by `run` when the file is older than the config, the justfile or a mounted source; `just NAME k=v` is `just run TARGET k=v`, listed by `just --list` in group `run` with its args and help. A name the justfile already has is skipped and said so on stderr. The `run` recipe now also exports `DAT_JUSTFILE`. The sandbox's warm server preloads `dvc_dat.just`, so a mounted module may carry `@command`.
+- **`@command` and `.dat/targets.just`**. `from dvc_dat.just import command`; `@command(args="k=…", help="…")` marks a function a command (a spec by `command: true` or `command: {args, help}`), `args` at most 24 characters and `help` one or two lines of at most 56, else `ValueError` at import. A justfile holding `import? '.dat/targets.just'` gets one recipe per mounted command, written beside `.datconfig.yaml` by `run` when the file is older than the config, the justfile or a mounted source; `just NAME k=v` is `just run TARGET k=v`, listed by `just --list` in group `run` with its args and help. A name the justfile already has is skipped and said so on stderr. The `run` recipe now also exports `DAT_JUSTFILE`. The sandbox's warm server preloads `dvc_dat.just`, so a mounted module may carry `@command`.
 - **ledger-just runs through `just run`.** The demo justfile drops its `eval` and `run` recipes and is imported by the demo project's justfile beside `dvc_dat.just`; `just run demo_game.game.cut …`, `just run model-G1.yaml alias=model/prod` (its `main` now `demo_game.etl.model.train`) and `just train game=G1` (a hit) replace them. `demo_game.etl.model.train` carries `@command`; `demo_game/demo_main.py` mounts it.
 
 ## 2.19.0 — 2026-10-21
 
-- **`just run` is the one way to run; `x` is its sugar; `dat` is gone** (A69). `dvc_dat/dvc_dat.just` (shipped in the package) holds the recipes `run` (the old `bin/dat` bootstrap: the `.datconfig.yaml` walk, `$DAT_RUN` / `run:` / `.venv` / `python3`, `DAT_CLI_CONFIG`, the config folder on `PYTHONPATH`, exit 3 with no config) and `mounts` (`--list`); a project's justfile imports it. `bin/x` is `exec just run "$@"`. `bin/dat` and the `dat` console script are removed; `python -m dvc_dat` remains the library's own command line. Error lines start `run:`.
-- **A sandboxed lookup compares the modules' bytes as they are now** (Q39). A lookup no longer re-hashes mounted modules at the rev's `code/<repo>` commit, so editing a loaded module, committed or not, recomputes with no `bump`. `demo-etl`'s "Changing one stage's code" drops its `bump`: binning 0, cumulative 0, podium 1.
-- **A value has one name; `path=` gives it** (A70). `Value.name` is the value's one alias, relative to the data folder (`<art store>/dats`), not part of its hash: `Value(name=...)` (and `Pickled(obj, name=...)`, `Table`, `Dat`) names it at its save, assigning `v.name` on a saved value moves it. Naming retracts the value's other names and moves the name off any value it named. A value prints as its name, else a hash prefix (superseding A25's shortest alias). `eval`'s `path=` is a control option, never hashed: relative, the result's name, a `Dat`'s folder rebuilt there as a view (hardlinks into the store), and a hit asked for under a new name takes it; absolute, the folder is made there and nothing is named. A function that builds a folder declares `path: Path` (replacing `work`); with no `path=`, its `Dat` result is named by that parameter's default as a path template expanded with the keys, else `anonymous/Dat{unique}`. The sandbox's messages say "path folder".
-- **`kwargs=` and exactly four control options** (Q41). `memo=`, `clean=`, `path=`, `kwargs=` are the control options of `Fn.__call__` and `rev.eval`; `f(kwargs={...})` passes the whole key set, so a function may declare a key named like a control option; inline keys beside `kwargs=` are `TypeError`.
-- **A dat's spec stores its path template, never the path it expanded to** (Q36). `DatManager.create` keeps `dat.name` as given (`path`, else the spec's own; a constant path is its own template); the folder is the dat's name (`get_path_name()`).
+- **`just run` is the one way to run; `x` is its sugar; `dat` is gone**. `dvc_dat/dvc_dat.just` (shipped in the package) holds the recipes `run` (the old `bin/dat` bootstrap: the `.datconfig.yaml` walk, `$DAT_RUN` / `run:` / `.venv` / `python3`, `DAT_CLI_CONFIG`, the config folder on `PYTHONPATH`, exit 3 with no config) and `mounts` (`--list`); a project's justfile imports it. `bin/x` is `exec just run "$@"`. `bin/dat` and the `dat` console script are removed; `python -m dvc_dat` remains the library's own command line. Error lines start `run:`.
+- **A sandboxed lookup compares the modules' bytes as they are now**. A lookup no longer re-hashes mounted modules at the rev's `code/<repo>` commit, so editing a loaded module, committed or not, recomputes with no `bump`. `demo-etl`'s "Changing one stage's code" drops its `bump`: binning 0, cumulative 0, podium 1.
+- **A value has one name; `path=` gives it**. `Value.name` is the value's one alias, relative to the data folder (`<art store>/dats`), not part of its hash: `Value(name=...)` (and `Pickled(obj, name=...)`, `Table`, `Dat`) names it at its save, assigning `v.name` on a saved value moves it. Naming retracts the value's other names and moves the name off any value it named. A value prints as its name, else a hash prefix (superseding A25's shortest alias). `eval`'s `path=` is a control option, never hashed: relative, the result's name, a `Dat`'s folder rebuilt there as a view (hardlinks into the store), and a hit asked for under a new name takes it; absolute, the folder is made there and nothing is named. A function that builds a folder declares `path: Path` (replacing `work`); with no `path=`, its `Dat` result is named by that parameter's default as a path template expanded with the keys, else `anonymous/Dat{unique}`. The sandbox's messages say "path folder".
+- **`kwargs=` and exactly four control options**. `memo=`, `clean=`, `path=`, `kwargs=` are the control options of `Fn.__call__` and `rev.eval`; `f(kwargs={...})` passes the whole key set, so a function may declare a key named like a control option; inline keys beside `kwargs=` are `TypeError`.
+- **A dat's spec stores its path template, never the path it expanded to**. `DatManager.create` keeps `dat.name` as given (`path`, else the spec's own; a constant path is its own template); the folder is the dat's name (`get_path_name()`).
 - **A sandboxed entry is keyed on exactly the modules it loaded.** Its `fn` item holds every module the run loaded, third-party ones included: a mounted module (with the static import closure) by the bytes of its file as read, a module of an installed distribution as `dist:<name>` → `<version>:<sha256 of its RECORD>`, any other (the standard library, an editable source) as `py:<path>` → the file's sha256. A lookup re-hashes exactly those, so one changed byte in a loaded module is a different value and an edit to a module the run never loaded moves nothing. The whole-`uv.lock` trace item is gone from every trace (base, sandbox, hand seal), and `Env` has no `lock` (`Env(code, platform, mounts=None)`).
 - **A fresh process per sandboxed call.** One warm `python -I` server per environment, holding only the ledger's machinery (no mounted module, no CUDA), forks a child for each call; nothing a body loaded or changed outlives it. This replaces the warm per-mount worker and its per-call purge of mounted modules.
 - **A sandboxed miss runs at HEAD, clean or dirty**. `clean=True` on `Fn.__call__` and `rev.eval` asks for a clean checkout at the commit the rev's `code/<repo>` row names, in either mode, checked before the lookup, else `NotClean`, a new `NotEvaluated` subclass. Base mode keeps its gate: a miss needs a clean checkout. `clean` is reserved and never a key.
@@ -384,8 +384,8 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
   `~/.cache/dvc-dat/kept`): hash, kind, time, a `Dat`'s folder
   (`path`), deps (`ref:` texts with subject, hash and name), provenance,
   preds, environment, `kept`, size. Until 6.2 the seal lived on the
-  object, so only the sealing process could save it (a consumer kept its
-  own `<root>/.sealed/<name>.json` to bridge that; it can go).
+  object, so only the sealing process could save it (a consumer that kept its
+  own `<root>/.sealed/<name>.json` to bridge that can drop it).
 - **`Dat.sealed_at_path(path, *, name=None)`** reopens the last seal of
   a folder in any later process; `v.seal(t)` on it saves exactly as
   the sealing process would have (same subject; `SealBroken` on a
@@ -422,7 +422,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
   dat-noncode`, an edit under `doc/` leaves the checkout clean, so a
   tool that rewrites docs no longer caps a run at `sealed` or refuses a
   `referenceable` demand; an edit to code still reads dirty. A repo with
-  no such attribute reads as before (a consumer).
+  no such attribute reads as before.
 
 ## 2.18.0-rc.6 (published as 6.2.0) — 2026-10-20
 
@@ -441,7 +441,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
   saves to a SQLite ledger with 3.8 MB of RSS growth
   (`tests/ledger/test_stream.py`, `DAT_SLOW=1`). The files of a saved
   or loaded `Dat` share inodes with the store: seal a new folder, never
-  edit one in place (a consumer § 3.1).
+  edit one in place.
 - **`decode(data, store, *, name=None)`.** `Ref.load` passes the alias
   it was made by to a `decode` that accepts `name=`; a `Dat` loaded by
   a name materialises under `art/dats/<name>/` (replaced when the alias
@@ -454,10 +454,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
   filesystem it is saved to.
 - **Every transaction is stamped `db/time`.** `time=` is gone: passing
   it is `TypeError` naming the change. Callers drop the keyword
-  (a consumer: `svp/dat/gamesets.py`, `svp/just.py`,
-  `scripts/gameset_migrate.py`, `tests/test_ledger.py`).
-- **A `code/<repo>` commit row no longer gates a base eval** (a consumer
-  ). The row pins what the version means; a clean checkout
+- **A `code/<repo>` commit row no longer gates a base eval**. The row pins what the version means; a clean checkout
   at any commit evaluates, its trace token is `<row version>+<the
   environment's commit8>`, and the hit test compares the environment's
   commit, as it did with no row, so an entry holds at the commit it ran
@@ -487,8 +484,7 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
   refusals. `v.seal(L)` given a ledger opens and commits a one-value
   transaction of its own (`by=` names the writer; default the
   provenance, else `seal`); `v.seal(t)` joins a transaction already
-  open. Breaking: every `add_value` caller moves (
-  a consumer).
+  open. Breaking: every `add_value` caller moves.
 
 ## 5.2.0 (never tagged; within 2.18.0-rc) — 2026-10-19
 
@@ -551,14 +547,13 @@ The changeover of 1519 (OmegaConf inside, Hydra in front), cut on agreement: the
   returns an aware UTC `datetime`. `Ledger.date(rev)` and the `tx/<rev> date`
   row are gone (major: a public accessor removed). A ledger written by 3.x
   keeps its `date` rows and `time(rev)` reads them as that day at 00:00 UTC.
-  the maintainer, reading the consumer's ledger demo: a day threw away when a write happened for
-  nothing.
+  A day threw away when a write happened.
 
 ## 2.18.0-rc.2 (published as 3.0.1) — 2026-10-06
 
 - Fix: `_hash_dat` given a `pathlib.Path` hashed `run/` in (the top-level
   check compared a `Path` with `os.walk`'s `str`) and returned a wrong hash
-  with no error; found by the consumer's first verify on a real box. `verify()` and
+  with no error; found by a consumer's first verify on a real machine. `verify()` and
   the saves always passed a `str` and were right.
 
 ## 2.18.0-rc.1 (published as 3.0.0) — 2026-10-06
@@ -591,9 +586,8 @@ spec is the logical recipe; the run is procedural by nature"). A major:
 
 ## 2.17.0 — 2026-09-28
 
-**`dvc_dat.ledger`: the ledger beside the dat** (
-a dat is space, the ledger is time). The generic core of the consumer's `svp.ledger`,
-under the names ruled on. New subpackage; nothing existing changes.
+**`dvc_dat.ledger`: the ledger beside the dat** (a dat is
+space, the ledger is time). A generic ledger core. New subpackage; nothing existing changes.
 
 - One append-only table of events `(added, rev, subject, predicate, object)`,
   one rev per transaction, the transaction's `by` and `date` as rows on
@@ -614,13 +608,13 @@ under the names ruled on. New subpackage; nothing existing changes.
 
 ## 2.16.0 — 2026-09-24
 
-**`{…}` references call functions** (from the a colleague call:
+**`{…}` references call functions** (for
 a `meta` module — commit, branch, version, time — straight from templates).
 
 - `{mod.fn}` whose dotted name resolves to a function or method is called
   with no arguments, and its value is what expands. A mounted function
-  counts; a class or a callable object does not, so a proxy like the consumer's
-  `asset` still answers `{asset.ocr}` with its string.
+  counts; a class or a callable object does not, so a proxy like an
+  `asset` object still answers `{asset.ocr}` with its string.
 - `{mod.fn(1, "x", key=2)}` calls it with Python literals only.
 - Changed: `expand("{os.path.join}")` used to return the function; it now
   calls it. A reference that should stay an object needs to be a class or a
@@ -647,8 +641,7 @@ public only hours, so a minor.
 
 ## 2.14.0 — 2026-09-24
 
-**The store: one index, `dat.standing`, type at save** (and
-Q1). Breaking for a line public only hours, so a minor.
+**The store: one index, `dat.standing`, type at save**. Breaking for a line public only hours, so a minor.
 
 - **`dat.standing`** replaces `dat.rolling`, `dat.referenceable`,
   `Dat.status` and `Dat.Status`: one key, `rolling | open | sealed |
@@ -680,7 +673,7 @@ Q1). Breaking for a line public only hours, so a minor.
 
 ## 2.13.0 — 2026-09-24
 
-**Provenance v2** (and Q4, reconciled with). Breaking
+**Provenance v2**. Breaking
 for a line public only hours, so a minor.
 
 - **Every save stamps `dat.sha256`** again; the save that counts seals. A save
@@ -728,7 +721,7 @@ only hours, so a minor.
 
 ## 2.11.0 — 2026-09-23
 
-From the maintainer's 2026-09-23 call with a colleague. Additive.
+Additive.
 
 - **`DatManager.load_path(name) -> Path`**: a dat's folder or an artifact's
   payload, with nothing built — no factory runs — for heavy objects and for
@@ -740,8 +733,8 @@ From the maintainer's 2026-09-23 call with a colleague. Additive.
 
 ## 2.10.0 — 2026-09-23
 
-**Named list entries merge by name** (ruled on
-after measuring the production pipeline's configs: every variant appends a stage, edits fields
+**Named list entries merge by name** (after measuring
+real pipeline configs: every variant appends a stage, edits fields
 inside one, or replaces the list). In `merge_dicts`, and so in `dat.base`,
 two lists whose entries are all mappings with a `name` merge by name: a later
 entry merges into its namesake, a new name appends in order, and
@@ -809,8 +802,7 @@ that used the two-word form; shipped as a minor per the rule above 2.2.0.
 
 ## 2.5.0 — 2026-09-23
 
-**The artifact folder sits beside the dat folders, never inside them** (
-2026-09-23: with 2.4's default `art/` inside `data/`, a dat named `art/...`
+**The artifact folder sits beside the dat folders, never inside them** (with 2.4's default `art/` inside `data/`, a dat named `art/...`
 and an artifact name collide). Breaking for a 2.4 caller that relied on the
 default; shipped as a minor per the rule above 2.2.0.
 
@@ -825,8 +817,8 @@ default; shipped as a minor per the rule above 2.2.0.
 
 ## 2.4.0 — 2026-09-23
 
-**Artifacts and dependencies by capture, in DAT itself** (was the consumer's
-). Additive: every 2.3 caller keeps working.
+**Artifacts and dependencies by capture, in DAT itself** (moved in
+from a consumer). Additive: every 2.3 caller keeps working.
 
 - **`DatManager.save(source, "art:<kind>/<rest>") -> "sha256:<hex>"`** copies
   a file or folder into the artifact folder, write-once, with a
@@ -846,7 +838,7 @@ default; shipped as a minor per the rule above 2.2.0.
 
 ## 2.3.0 — 2026-09-22
 
-**The run and the class belong to the manager** (the consumer's handoff, 2026-09-22).
+**The run and the class belong to the manager**.
 Breaking for a caller of `DatManager.create` / `load`, and for code that
 compares `dat.kind` to a bare name; shipped as a minor per the rule above
 2.2.0.
@@ -1256,7 +1248,7 @@ Consolidation of the `sv-update` line on top of the runnable-dat work.
 - Examples consolidated onto test data; notebooks fixed; 73 tests green.
 - Removed: `dat_io.py` stub, `_old_init_logic.py`.
 
-## 1.0.x → sv-update (2025-01 … 2025-11, a contributor)
+## 1.0.x (2025-01 … 2025-11)
 
 Runnable dats.
 

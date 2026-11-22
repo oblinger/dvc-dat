@@ -1,4 +1,4 @@
-"""The documentation site (246): the `dat-vault` plugin's rewrites, and, after a build, the site's shape.
+"""The documentation site: the `dat-vault` plugin's rewrites, and, after a build, the site's shape.
 
 The plugin needs mkdocs (`uv sync --group docs`), so these skip under the plain dev group. The checks on
 `site/` skip until `mkdocs build` has run; `.github/workflows/docs.yml` runs them after its build.

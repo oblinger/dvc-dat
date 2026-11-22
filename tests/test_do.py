@@ -208,7 +208,7 @@ class TestDatCallArgs:
 
 
 class TestManagerRun:
-    """: `Dat.manager.run(target, ...)` is the one run; `Dat.ns` is the namespace only."""
+    """`Dat.manager.run(target, ...)` is the one run; `Dat.ns` is the namespace only."""
 
     @pytest.fixture
     def m(self, tmp_path):

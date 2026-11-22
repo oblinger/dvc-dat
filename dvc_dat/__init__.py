@@ -17,7 +17,7 @@ ledger, the dat's record in time, is its own subpackage: `from dvc_dat.ledger im
 
 __version__ = "3.2.0"
 
-from . import ledger  # noqa: (the ledger first: core's Dat is a ledger Value)
+from . import ledger  # noqa: F401  (the ledger first: core's Dat is a ledger Value)
 from . import dat
 from .ledger.named import L, ledgers
 

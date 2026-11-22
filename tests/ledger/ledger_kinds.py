@@ -242,7 +242,7 @@ class Streamed(Value):
         return cls(n >> 20)
 
 
-# --: what a run reads through any Rev but its recording one, and dat.at ------------------------------
+# -- What a run reads through any Rev but its recording one, and dat.at ------------------------------
 
 @dat.fn
 def reads_foreign(rev, *, where: str, name: str) -> dict:
@@ -290,7 +290,7 @@ def held_open(rev, *, where: str, name: str) -> dict:
     return {"where": where, "name": name}
 
 
-#: The thread pool the tests hand work to, made by the test outside any run: ``ex``.
+#: The thread pool the pool-thread tests hand work to, made by the test outside any run: ``ex``.
 POOL = {}
 
 

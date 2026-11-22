@@ -1,11 +1,11 @@
-""": `ns`, one namespace object on `Dat`, on a revision and on a transaction."""
+"""`ns`, one namespace object on `Dat`, on a revision and on a transaction."""
 import os
 
 import pytest
 
 from dvc_dat import DatManager, Namespace
 from dvc_dat.ledger import Fn, LedgerNamespace, Rev
-from test_memo import world  # noqa: (the fixture)
+from test_memo import world  # noqa: F401  (the fixture)
 
 
 def test_rev_ns_load_is_the_dotted_name_at_the_revision(world):

@@ -2,14 +2,14 @@
 
 Parent side (``load_sandboxed``, ``run_sandboxed``): the name resolves through
 the mounts as of the rev to a file under ``<checkout>/<db/root>``, the checkout
-being what discovery reports for the mount's ``db/repo`` (A40); no checkout is
+being what discovery reports for the mount's ``db/repo``; no checkout is
 ``NotEvaluated`` naming the repo. A miss runs at HEAD, clean or dirty;
 ``clean=True`` asks for a clean checkout at the rev's commit (``fn.check_clean``).
 It runs in a fresh process forked for the one call from a warm server, one per
 environment (the interpreter): the server is started ``python -I`` (the
 standard library, ``site-packages`` and nothing else on its path), imports the
 ledger's machinery and no mounted module, never initialises CUDA, and forks a
-child per request. The child opens the request's ledger (A44), runs the call,
+child per request. The child opens the request's ledger, runs the call,
 seals the entry itself and hands back its subject; an exception comes back
 with the child's traceback, nothing sealed; the child then exits, so nothing a
 body loaded or changed outlives its call. A server idle for ``IDLE_SECONDS`` (600) is retired; the next
@@ -55,7 +55,7 @@ handle writes nothing: ``Transaction`` refuses it (``ConfinedWrite``), its datab
 body is still ``ConfinedWrite`` at its open: a store it opens may write. Not closed: a body holding psycopg can connect to
 a Postgres endpoint the network hook passes and, with write rights on that login, write through its own connection.
 
-A dat's run function under a mount (an ``Fn`` of kind ``"dat"``, 1046)
+A dat's run function under a mount (an ``Fn`` of kind ``"dat"``)
 runs through the same call: its keys are the spec, expanded in the parent, and the
 caller's dat world (its dat folders, art folder and index, readable in the child)
 crosses the pipe beside them; in the child ``run_here`` imports the function from
@@ -71,7 +71,7 @@ the file as read; a third-party one is ``dist:<name> -> <version>:<sha256 of its
 RECORD>`` when its distribution has a ``RECORD``, else ``py:<path under its
 sys.path entry> -> sha256`` of the file (the standard library, an editable
 source). dvc-dat and what the server holds before the fork (the standard
-library pieces the ledger uses, pyyaml) are infrastructure, like dvc-dat (A56).
+library pieces the ledger uses, pyyaml) are infrastructure, like dvc-dat.
 A lookup re-hashes exactly those as they are now: a mounted file on disk
 (whatever commit the rev's ``db/repo/<repo> db/commit`` row names), a third-party one as
 installed. Any byte changed in a loaded module is a different entry.
@@ -307,7 +307,7 @@ def static_closure(root: Path, start: str, within: Path) -> Dict[str, Path]:
 
 def module_shas(mods: Dict[str, Tuple[Mount, Path]]) -> Dict[str, str]:
     """``relpath -> sha256`` of mounted modules, the bytes on disk: what a run reads, what a lookup
-    compares (a sandboxed entry is its modules' bytes, whatever commit a rev names, Q39)."""
+    compares (a sandboxed entry is its modules' bytes, whatever commit a rev names)."""
     out = {}
     for _d, (m, path) in mods.items():
         rel = path.relative_to(m.checkout).as_posix()
@@ -373,7 +373,7 @@ def _dist_map() -> Dict[Tuple[str, str], Tuple[str, str]]:
 
 
 def third_party_items(names: Set[str]) -> Dict[str, str]:
-    """The ``code`` item's entries for the non-mounted modules ``names`` (dvc-dat itself excluded, A56)."""
+    """The ``code`` item's entries for the non-mounted modules ``names`` (dvc-dat itself excluded)."""
     roots = _path_roots()
     dists = _dist_map()
     out: Dict[str, str] = {}
@@ -468,7 +468,7 @@ def load_sandboxed(rev: "Rev", name: str, prefix: str, info: Dict[str, str]) -> 
         fdef = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == attr_name), None)
         if fdef is None:
             raise ImportError(f"{name!r}: no function {attr_name!r} in {f[0]}")
-        mark = fn_mark_in_source(tree, fdef)     # @dat.fn, read off the source (A11)
+        mark = fn_mark_in_source(tree, fdef)     # @dat.fn, read off the source
         if mark is not None:
             sig, takes_path, template, returns = _signature(fdef, name)
         else:                                       # a dat's run function: its keys are a spec
@@ -1082,7 +1082,7 @@ def install_worker(ledger: Any, mounts: List[Mount]) -> None:
     global IN_WORKER
     IN_WORKER = True
     if not any(isinstance(f, MountFinder) for f in sys.meta_path):
-        from . import trace  # noqa: (a body's first traced read imports it; under the guard an
+        from . import trace  # noqa: F401  (a body's first traced read imports it; under the guard an
         #                    editable install's source folder is unreadable to the import system)
         sys.meta_path.insert(0, MountFinder())
         sys.addaudithook(_audit)
@@ -1352,9 +1352,9 @@ class Server:
 
     def call(self, fn: Fn, plain: "Rev", kw: Dict[str, Any], seal: bool, env: Env,
              reduce: Optional[Dict[str, Any]] = None) -> Any:
-        """One call in a forked child. A dat's run function (1046) also ships its template, its
+        """One call in a forked child. A dat's run function also ships its template, its
         class and the caller's dat world (its folders, built afresh there as a ``DatManager``). A reduce step
-         ships ``reduce``, its ``db/keys`` and rows, and ``accs`` and ``more`` as lists, each by its subject."""
+        ships ``reduce``, its ``db/keys`` and rows, and ``accs`` and ``more`` as lists, each by its subject."""
         keys = {k: encode_key(v, plain) for k, v in kw.items()}
         if reduce is not None:
             for p in REDUCE_PARAMS:
@@ -1448,8 +1448,8 @@ def _warm() -> None:
     """What every child shares, loaded once before any fork: the ledger's machinery and the Dat layer (never a
     mounted module, never CUDA), the installed distributions' map and the platform record (probed
     once here, so no child runs ``nvidia-smi``)."""
-    from . import kept, ledger, namespace, rev, rundat, store, trace, txn, value  # noqa:
-    from .. import do, just  # noqa: - `@command` on a mounted function imports just in the body
+    from . import kept, ledger, namespace, rev, rundat, store, trace, txn, value  # noqa: F401
+    from .. import do, just  # noqa: F401 - `@command` on a mounted function imports just in the body
     from .env import platform_record
 
     hooks.layer()                       # the Dat layer: a body's `Dat`, a dat run's world

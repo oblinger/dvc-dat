@@ -94,7 +94,7 @@ first_commit = commit("clips: a frame rate")
 git("remote", "add", "origin", str(remote_path))
 git("push", "-q", "-u", "origin", "main")
 sys.path.insert(0, str(repo_path))
-import clips  # noqa: E402,  (the environment finds the checkout through it)
+import clips  # noqa: E402,F401  (the environment finds the checkout through it)
 
 L = Ledger(scratch_path / "ledger", create=True)
 with L.transaction(by="human:ann", why="mount the code") as t:

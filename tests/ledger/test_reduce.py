@@ -343,7 +343,7 @@ def red(tmp_path, monkeypatch, backend):
     monkeypatch.syspath_prepend(str(repo))
     for m in [m for m in sys.modules if m == "red" or m.startswith("red.")]:
         del sys.modules[m]
-    import red  # noqa: (discovery sees the checkout)
+    import red  # noqa: F401  (discovery sees the checkout)
     old = set_env_provider(None)
     L = backends.make(backend, tmp_path / "ledger")
     with L.transaction(by="t") as t:

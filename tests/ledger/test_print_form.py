@@ -7,7 +7,7 @@ import pytest
 from dvc_dat.ledger import Ref, Value
 from dvc_dat.ledger.codec import ref_text
 from ledger_kinds import Plain
-from test_memo import world  # noqa: (the fixture)
+from test_memo import world  # noqa: F401  (the fixture)
 
 
 @pytest.fixture(autouse=True)
@@ -67,7 +67,7 @@ def test_an_unresolved_ref_prints_its_short_hash(L):
     assert repr(r) == "<Ref #abababab>" and str(r) == "#abababab"
 
 
-def test_a_fn_prints_its_name_and_version(world):  # noqa:
+def test_a_fn_prints_its_name_and_version(world):  # noqa: F811
     f = world.at().ns.load("ledger_kinds.cut")
     version = f.code.version            # the pinned testrepo checkout's commit: abc1234
     assert version == "abc1234"

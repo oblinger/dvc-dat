@@ -100,7 +100,7 @@ def world(tmp_path, monkeypatch, backend):
     monkeypatch.syspath_prepend(str(repo))
     for m in [m for m in sys.modules if m == "pinpkg" or m.startswith("pinpkg.")]:
         del sys.modules[m]
-    import pinpkg.jobs  # noqa:
+    import pinpkg.jobs  # noqa: F401
     old = set_env_provider(None)
     _provide(repo)
     L = backends.make(backend, tmp_path / "ledger")
@@ -237,7 +237,7 @@ def test_rerun_reproduces_from_a_fresh_clone_after_the_branch_is_squashed_and_co
 
 
 def test_a_value_run_at_a_past_revision_reruns_at_the_revision_it_read(world):
-    """: the rows moved after the run; the rerun reads ``db/at``, not the revision that saved it."""
+    """The rows moved after the run; the rerun reads ``db/at``, not the revision that saved it."""
     w = world
     read = w.L.at().id
     with w.L.transaction(by="t") as t:

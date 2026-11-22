@@ -2,11 +2,11 @@
 
 Every read lives on ``Rev``. The row reads (``[]``, ``get``, ``all``, ``in``)
 fold the rows at or before the revision by each predicate's cardinality as of
-that revision, at every arity (Q19); ``history`` takes the same pattern and
+that revision, at every arity; ``history`` takes the same pattern and
 walks history unfolded, removes included. The subject reads (``refs``, ``values``,
 ``value``, ``select``, ``load``, ``run``) treat the store as a table whose
 rows are subjects. No pattern read decodes a ``ref:`` object: it comes back a
-``Ref``, unloaded (Q35). Inside a value function the ``Rev`` handed to the body
+``Ref``, unloaded. Inside a value function the ``Rev`` handed to the body
 traces what it reads into the value's dependencies (``dependencies``).
 A ``spill:`` object (``spill``) comes back a ``Spilled`` from every read but the single-object ones
 (``rev[s, p]``, ``rev.get(s, p)``), which load it.
@@ -50,7 +50,7 @@ TIME_PREDICATES = frozenset({"db/time", "db/sealed-at"})
 
 
 class Row(NamedTuple):
-    """A single row in the ledger: revision, subject, predicate, object, and ``added`` (false on a remove, A48)."""
+    """A single row in the ledger: revision, subject, predicate, object, and ``added`` (false on a remove)."""
 
     rev: "Rev"
     """The revision that wrote the row."""
@@ -80,7 +80,7 @@ class Row(NamedTuple):
 
 
 def class_named(ledger: "Ledger", name: str) -> type:
-    """The class a dotted name resolves to, following ``db/kind/<old> db/moved`` rows at the head (A19)."""
+    """The class a dotted name resolves to, following ``db/kind/<old> db/moved`` rows at the head."""
     head = ledger.at()
     seen = {name}
     while True:
@@ -109,7 +109,7 @@ def class_named(ledger: "Ledger", name: str) -> type:
 
 
 def kind_names(ledger: "Ledger", kind: Any, rev: "Rev") -> List[str]:
-    """``kind=``: a class or dotted name, plus every earlier name a ``db/moved`` chain leads from (A32)."""
+    """``kind=``: a class or dotted name, plus every earlier name a ``db/moved`` chain leads from."""
     if isinstance(kind, type):
         kind = dotted(kind)
     if not isinstance(kind, str) or not kind:
@@ -127,7 +127,7 @@ def kind_names(ledger: "Ledger", kind: Any, rev: "Rev") -> List[str]:
 
 
 def name_of(rev: "Rev", subject: str) -> Optional[str]:
-    """A value's one name at ``rev`` (Q36): the ``db/alias`` naming it written latest; ``None`` if none."""
+    """A value's one name at ``rev``: the ``db/alias`` naming it written latest; ``None`` if none."""
     best = None
     for n in rev._aliases_of(subject):
         h = rev._held(n, "db/alias")[0]
@@ -138,7 +138,7 @@ def name_of(rev: "Rev", subject: str) -> Optional[str]:
 
 def display_name(ledger: "Ledger", subject: str) -> str:
     """A value's label: its name at the head, else ``#`` + the hash's first 8, like a short git sha
-    (Q36)."""
+    ."""
     name = name_of(ledger.at(), subject)
     if name is not None:
         return name
@@ -513,7 +513,7 @@ class Rev:
     def history(self, *pattern: Any, since: Optional["Rev"] = None) -> List[Row]:
         """The history of a pattern, unfolded: every row that holds at or before this revision.
 
-        Rows are in ``(rev, ord)`` order (A48); removes are included, and when ``since`` is given, only rows in
+        Rows are in ``(rev, ord)`` order; removes are included, and when ``since`` is given, only rows in
         ``(since, id]`` show. ``all`` is the same pattern folded.
 
         No pattern is the ledger as stored; ``history(s, p, o)`` with ``added`` true says when a triple was set. The
@@ -758,7 +758,7 @@ class Rev:
     def load(self, subject: str) -> Value:
         """``Ref(rev, subject).load()``: the value under a subject or an alias, decoded, its provenance restored.
 
-        An alias resolves; reading through one records the binding (A35).
+        An alias resolves; reading through one records the binding.
         """
         return Ref(self, subject).load()
 
@@ -766,8 +766,8 @@ class Rev:
     def ns(self) -> "LedgerNamespace":
         """The ledger's namespace at this revision.
 
-        It is the ``Namespace`` interface of [DAT Namespace
-        API](https://github.com/oblinger/dvc-dat/blob/main/doc/DAT%20Design/DAT%20API/DAT%20Namespace%20API.md):
+        It is the ``Namespace`` interface of [the
+        namespace reference](https://oblinger.github.io/dvc-dat/api/do/):
         ``rev.ns.load(name)`` is what the dotted ``name`` denotes here, ``rev.ns.mounts()`` the ``db/mount`` rows as
         ``{prefix: {"root": ..., "repo": ...}}``, ``rev.ns.expand(template, **vars)`` a template filled through these
         names in this revision's [display zone][dvc_dat.ledger.Rev.timezone] with ``${unique:}`` counted against this
@@ -988,7 +988,7 @@ def type_ok(ledger: "Ledger", decl: str, text: str) -> bool:
 
 
 class Ref:
-    """A reference to one value at one moment: ``Ref(rev, name)``, the alias chain resolved when made (Q30).
+    """A reference to one value at one moment: ``Ref(rev, name)``, the alias chain resolved when made.
 
     Made from the recording ``Rev`` a value function's body holds, it keeps the recorder: resolving an
     alias records ``<name> db/alias``, ``load`` the ``ref:`` item, and ``preds``, ``aliases``,
@@ -1041,7 +1041,7 @@ class Ref:
 
     @classmethod
     def _from_text(cls, rev: Rev, text: str) -> "Ref":
-        """A stored ``ref:``: its hint names the subject; hint-less, the subject resolves lazily (A28, A36)."""
+        """A stored ``ref:``: its hint names the subject; hint-less, the subject resolves lazily."""
         c, h, subj = parse_ref(text)
         r = cls.__new__(cls)
         r._init(rev, subj or "", subj, c, h, subj is None)
@@ -1051,7 +1051,7 @@ class Ref:
     def name(self) -> str:
         """The print name of this value: its alias at the head (the latest written), else ``#`` + the hash's first 8 hex.
 
-        That ``#`` form is this is also ``str(ref)``.
+        That ``#`` form is also ``str(ref)``.
 
         Unique one way: a name points at one value at a time, and re-pointing it moves it to another value; a value
         may carry several names (``aliases``). ``subject`` is what the reference resolved to.
@@ -1109,7 +1109,7 @@ class Ref:
     def preds(self) -> FrozenPreds:
         """The subject's non-``db/`` rows at ``rev``, annotations included.
 
-        One view (A24); unchecked. A typed pred is an unloaded ``Ref``.
+        One view; unchecked. A typed pred is an unloaded ``Ref``.
         """
         out = self._preds()
         self.rev._record_call("preds", (self._given,), None, dict(out))
@@ -1117,7 +1117,7 @@ class Ref:
 
     @property
     def aliases(self) -> List[str]:
-        """Every ``db/alias`` name pointing at the subject as of ``rev`` (A25)."""
+        """Every ``db/alias`` name pointing at the subject as of ``rev``."""
         s = self.subject
         out = [] if s is None else self._p._aliases_of(s)
         self.rev._record_call("aliases", (self._given,), None, sorted(out))
@@ -1133,7 +1133,7 @@ class Ref:
         """The revision of the subject's ``db/value`` row.
 
         The value was sealed into the ledger at or before ``rev``, since a reference made later can point at a value
-        sealed earlier; ``None`` while the subject holds no value (A41).
+        sealed earlier; ``None`` while the subject holds no value.
         """
         out = self._sealed_at()
         self.rev._record_call("sealed_at", (self._given,), None, out)

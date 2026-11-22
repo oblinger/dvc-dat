@@ -691,7 +691,7 @@ class TestHeldAsks:
         assert list(m.roots({"a": "x", "b": "y"})) == ["b"]
 
     def test_below_is_the_trims_per_dat_step(self, m, clip, tmp_path):
-        """: `roots` reads each entry's list through `below`; empty for $MANUAL, an artifact, a dat not
+        """`roots` reads each entry's list through `below`; empty for $MANUAL, an artifact, a dat not
         found; a subclass answering a dat with no folder trims as if it were there."""
         m.create({"dat": {}}, path="a").save()
         mid = m.create({"dat": {}}, path="b")
@@ -710,7 +710,7 @@ class TestHeldAsks:
         assert list(held.roots({"a": "x", "b": "y"})) == ["b"]
 
     def test_standing_of_is_the_walks_per_dat_step(self, m, tmp_path):
-        """: the standing walk reads a dat's standing through `standing_of`; None for a dat not found, so a
+        """The standing walk reads a dat's standing through `standing_of`; None for a dat not found, so a
         hashed entry with no folder counts referenceable -- unless a subclass that holds its record says otherwise."""
         m.create({"dat": {}}, path="a").save()
         assert m.standing_of("a") == m.standing("a") == "referenceable" and m.standing_of("nothing") is None

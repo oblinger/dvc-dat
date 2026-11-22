@@ -233,7 +233,7 @@ class TestExpand:
             ns.expand("${ns:builtins.round, 2.567, ndigits=1}")
 
     def test_mounted_functions_are_called_and_callable_objects_are_not(self):
-        class Proxy:                      # like the consumer's `asset`: callable, attribute access
+        class Proxy:                      # like a model asset: callable, attribute access
             ocr = "ocr-2026-09-23"
 
             def __call__(self):
@@ -276,7 +276,7 @@ class TestExpand:
 
 class TestGetSpec:
     def test_create_expands_once_and_the_file_is_the_record(self):
-        """: every `${…}` is resolved at create; the file holds the values."""
+        """Every `${…}` is resolved at create; the file holds the values."""
         pytest.importorskip("omegaconf")
         dat = Dat.create(path=f"{V2}/expanded", spec={
             "dat": {"kind": "Dat", "target_exists": "overwrite"},
@@ -302,7 +302,7 @@ class TestGetSpec:
         template = {"dat": {"do": "v2_echo", "name": f"{V2}/parent${{unique:}}"}}
         Dat.manager.run(template, 1)
         parent = Dat.load(f"{V2}/parent")
-        assert parent.get_spec()["dat"]["name"] == f"{V2}/parent${{unique:}}"   # the template (Q36)
+        assert parent.get_spec()["dat"]["name"] == f"{V2}/parent${{unique:}}"   # the template
         assert parent.get_path_name() == f"{V2}/parent"                         # its expansion, the folder
         Dat.manager.run(parent.get_spec(), 2)
         child = Dat.load(f"{V2}/parent_2")
@@ -390,7 +390,7 @@ class TestExplicitConfig:
 
         do_before = ns._current()
         Dat.manager = DatManager.load_dat_config(tmp_path, ns=ns)
-        import explicit_main  # noqa: -- the config folder is on sys.path now
+        import explicit_main  # noqa: F401  -- the config folder is on sys.path now
         assert Dat.manager.run("v2_greeter") == "hi"             # its mounts landed on `ns`
         assert sys.path[0] == os.path.realpath(tmp_path)
         assert ns._current() is do_before          # the namespace kept its identity
@@ -424,8 +424,8 @@ class TestCleanup:
 
 
 def test_first_use_installs_the_config(tmp_path):
-    """: nobody configures anything; the first use builds `Dat.manager`
-    from cwd.  The namespace is what the program imported (the maintainer)."""
+    """Nobody configures anything; the first use builds `Dat.manager`
+    from cwd.  The namespace is what the program imported."""
     pkg = tmp_path / "lazypkg"
     pkg.mkdir()
     (pkg / "__init__.py").write_text("")

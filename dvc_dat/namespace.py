@@ -80,7 +80,7 @@ class Namespace:
         Call-site arguments are data: each `${` in them is escaped (`\\${`) before the merge, so the
         spec's resolve at create hands the run exactly what was passed, while the spec's own references still
         resolve. On the base install a value is stored as given and one holding `${` is `ValueError` naming
-        `dvc-dat[expand]` (an earlier decision)."""
+        `dvc-dat[expand]`."""
         spec = copy.deepcopy(spec)
         args = quote_spec(list(args))
         if args:
@@ -125,7 +125,7 @@ class Namespace:
 
         Keys are left alone and the built-ins taken at one moment (`expand`'s grammar; `${batch}` a node of the
         merged spec). A value that is exactly
-        one reference is the object it names: `cfg: ${ns:svp.defaults}` inlines the dict. A spec that is not a dict
+        one reference is the object it names: `cfg: ${ns:proj.defaults}` inlines the dict. A spec that is not a dict
         has no bases and is only resolved."""
         if isinstance(spec, dict):
             spec = self._merge_bases(copy.deepcopy(spec))

@@ -13,11 +13,11 @@ lock. Everything that must see the transaction's
 own rows is checked at commit, inside the write lock, against the state the
 new revision would have (the rows are inserted, read back through the open
 write transaction, and rolled back on a refusal): ``Exists`` (a write on a
-sealed subject's own predicates), the ``db/alias`` target check (A18, A45)
-and the ``db/type`` check (A36, A44). Rows land in body order, then
+sealed subject's own predicates), the ``db/alias`` target check
+and the ``db/type`` check. Rows land in body order, then
 ``(db, db/format, …)`` and, unless the body wrote one, ``(db, db/memo-policy, platform)`` on a
 ledger's first transaction, then the
-transaction's own ``db/tx/<rev>`` rows (A50). A user row whose object is over the ledger's ``db/max-fact`` is
+transaction's own ``db/tx/<rev>`` rows. A user row whose object is over the ledger's ``db/max-fact`` is
 refused at commit, and one over its ``db/spill-threshold`` is written as a ``spill:`` reference, its bytes stored and
 pushed with the seals' (``spill``).
 """
@@ -191,7 +191,7 @@ def _tag_name(subject: str, name: Any) -> None:
 
 def code_token(env_commit: Optional[str]) -> str:
     """The ``code/<repo>`` dependency item (a label, not a subject): the environment's commit, 8 hex
-    , the commit the code ran at, whatever the ``db/repo/<repo> db/commit`` row says. The version is
+    the commit the code ran at, whatever the ``db/repo/<repo> db/commit`` row says. The version is
     not in the item; it stays readable from the ``db/repo/<repo>/<package>`` clocks."""
     return (env_commit or "")[:8]
 
@@ -479,7 +479,7 @@ class Transaction:
         return False
 
     def _abandon(self, drop_bytes: bool = True) -> None:
-        """Nothing was written: unseal every value this body froze (A43) and drop bytes it stored
+        """Nothing was written: unseal every value this body froze and drop bytes it stored
         (``drop_bytes``; called with the write lock held, so no other writer has found them stored)."""
         from .value import _EMPTY
 
@@ -943,7 +943,7 @@ class Transaction:
         return ref_text(dotted(type(v)), v.hash)
 
     def _encode_preds(self, value: Value) -> Tuple[List[Tuple[str, str]], Dict[str, Any]]:
-        """The pred rows of a seal and the canonical form that enters the subject hash (A23, A30)."""
+        """The pred rows of a seal and the canonical form that enters the subject hash."""
         from .kept import SealedRef
         from .rev import Ref
 
@@ -1069,7 +1069,7 @@ class Transaction:
             trace[f"code/{repo}"] = code_token(env.code[repo].commit if repo in env.code else None)
         if env.record is None:                  # an environment that knows only its tag (a seal record before 1474)
             trace["platform"] = env.platform
-        else:                                   #: the full record beside the tag, as a run's entry has
+        else:                                   # the full record beside the tag, as a run's entry has
             trace.update(platform_items(env))
 
     def _seal_value(self, value: Value, *, deps: Sequence[Any] = (), name: Optional[str] = None,
@@ -1080,7 +1080,7 @@ class Transaction:
         On this line the seal freezes ``preds`` (read-only), and sets ``sealed``, ``subject`` and
         ``dependencies``; only ``rev`` waits for the commit. A seal refused here, or a transaction abandoned
         later (a body exception, a refusal at commit), leaves the value unsealed with its preds a plain
-        dict (A43). Its subdats seal with it (``_seal_subdats``; ``skip``: ``Value.seal``).
+        dict. Its subdats seal with it (``_seal_subdats``; ``skip``: ``Value.seal``).
         """
         self._open("seal")
         if not isinstance(value, Value):
@@ -1157,7 +1157,7 @@ class Transaction:
     def _seal_subdats(self, plan: List[Any], value: Value, subject: str, name: Optional[str],
                       provenance: str) -> None:
         """Seal the subdats of ``value``, just sealed as ``subject``, and write its ``db/subdat/<relpath>`` rows
-        : each a value of its own, ``<name>/<relpath>``, its one dep the parent, the parent's provenance;
+        each a value of its own, ``<name>/<relpath>``, its one dep the parent, the parent's provenance;
         one carrying a run's trace or a ``v.seal()`` keeps what it carries. The rows are outside the subject hash
         and re-point: they land even when the subject exists already, each revision reading its own. Children
         finish before their parent, whose folder a commit may move (a subclass's ``_after_seal``)."""
@@ -1218,7 +1218,7 @@ class Transaction:
             self._name_value(subject, alias)
 
     def _name_value(self, subject: str, name: Optional[str]) -> None:
-        """Name ``subject`` (Q36, A70): ``name db/alias subject``, every other name of it retracted, so a
+        """Name ``subject``: ``name db/alias subject``, every other name of it retracted, so a
         value has one name; ``None`` unnames it. The other names are read at open; ``_write`` retracts any added
         meanwhile."""
         for other in self._snapshot()._aliases_of(subject):
@@ -1240,9 +1240,9 @@ class Transaction:
             self._ops.append(_Op(subject, p, o, True))
 
     def _advance_clock(self, repo: str, package: str, version: str, commit: str) -> None:
-        """Move the clocks of a clean run (1044): ``db/repo/<repo>/<package> db/version``, the version
+        """Move the clocks of a clean run: ``db/repo/<repo>/<package> db/version``, the version
         the run was exposed to, one per versioned package; ``db/repo/<repo> db/commit``, the latest clean run
-        of any package in the repo. Both are ``db/`` predicates (B): fixed one, hidden from
+        of any package in the repo. Both are ``db/`` predicates (fixed one, hidden from
         ``preds()``, kept by ``t[s] = {...}``. Written by the ledger alone, never by a person (``bump_source`` edits
         the source).
 
@@ -1287,7 +1287,7 @@ class Transaction:
         """``t[s, p] = o``: an ``add`` on a ``one`` predicate, no lock needed.
 
         A ``many`` or ``db/`` predicate is ``TypeError``. ``t[s] = {...}`` makes the subject's user rows equal to the
-        dict at the next revision (A34, A43), reading what the subject holds through ``previous_rev``, so it needs
+        dict at the next revision, reading what the subject holds through ``previous_rev``, so it needs
         ``lock=`` (``Unlocked`` without); ``t[s] = t.previous_rev[s]`` writes nothing.
 
         Brackets take exact subjects; a glob is ``TypeError``.

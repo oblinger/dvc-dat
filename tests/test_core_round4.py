@@ -1,4 +1,4 @@
-"""Core latent bugs (deep scan round 4, 2026-10-27): a fork that wipes or reuses its parent, an overwrite
+"""Core latent bugs (deep scan round 4): a fork that wipes or reuses its parent, an overwrite
 that hands back the old object or wipes the old dat before its spec is made, a stored literal brace
 re-expanded, a dat.base cycle, a _spec_.json dat's save, the k=v grammar, a dotted override under a scalar."""
 import json
@@ -64,7 +64,7 @@ def test_rerun_of_a_stored_spec_with_a_literal_brace(world):
     assert child.get_path_name() == "exp4_2" and Dat.get(child.get_spec(), "dat.kwargs.x") == 2
 
 
-# ---: a call-site argument is data; the run receives exactly what was passed ---
+# --- A call-site argument is data; the run receives exactly what was passed ---
 def _kw(dat, *args, **kwargs):
     return [list(args), kwargs]
 
@@ -138,7 +138,7 @@ def test_arg_value_deep_nesting_falls_back_to_text():
 def test_rerun_overwrite_template_while_previous_is_held(world):
     world.ns.mount(at="seal_fn", value=_seal)
     tmpl = {"dat": {"do": "seal_fn", "name": "again", "target_exists": "overwrite"}}
-    held = world.run(tmpl)  # noqa: -- a notebook keeps `held`
+    held = world.run(tmpl)  # noqa: F841 -- a notebook keeps `held`
     again = world.run(tmpl)                # today: RuntimeError "<Dat: again> is sealed", folder already wiped
     # frozen either way: `referenceable` from a clean checkout, `sealed` when the run's code is dirty
     assert again.get_results()["dat"]["standing"] in ("sealed", "referenceable")
@@ -186,7 +186,7 @@ def test_an_override_sets_the_key_it_names(world):
     assert spec["dat"]["do"] == "see_fn" and spec["dat"]["title"] == "T"     # a dotted key sets one leaf
 
 
-# --- round 4, the core items still open on 2026-10-29 ('s 31-item list, #1-#20) ---------------------------
+# --- round 4, the core items still open on 2026-10-29 (the 31-item list, #1-#20) ---------------------------
 
 def test_overwrite_never_deletes_a_folder_holding_the_dat_folder(world, tmp_path):
     (tmp_path / "keep").write_text("k")
@@ -301,7 +301,7 @@ def test_an_array_mounted_as_a_value_loads(world):
     assert list(world.ns.load("arr")) == [0, 1, 2]
 
 
-# ---: a URN whose index key a same-hash twin's delete dropped is found by a walk on the miss ------
+# --- A URN whose index key a same-hash twin's delete dropped is found by a walk on the miss ------
 def test_urn_survives_deleting_a_same_hash_twin(world):
     world.ns.mount(at="seal_fn", value=_seal)
     a = world.run({"dat": {"do": "seal_fn", "name": "twin_a"}, "k": 1})
@@ -317,7 +317,7 @@ def test_urn_survives_deleting_a_same_hash_twin(world):
         world.load(urn)
 
 
-# ---: overwrite deletes only inside dat_folders or the art_folder --------------------------------
+# --- Overwrite deletes only inside dat_folders or the art_folder --------------------------------
 def test_overwrite_outside_the_dat_folders_is_refused_and_deletes_nothing(world, tmp_path):
     outside = tmp_path / "elsewhere" / "exp"
     outside.mkdir(parents=True)

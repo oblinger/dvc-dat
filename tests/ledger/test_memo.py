@@ -219,7 +219,7 @@ def _hit_reads(world, monkeypatch):
 
 
 def test_a_memo_hit_reads_a_bounded_number_of_rows_whatever_else_shares_its_keys(world, monkeypatch):
-    """: every entry sharing the hit's ``db/keys`` (91 metrics over one run) cost two reads per lookup, so a
+    """Every entry sharing the hit's ``db/keys`` (91 metrics over one run) cost two reads per lookup, so a
     hit slowed as the ledger grew (444 round trips, 22 s through a Cloud SQL proxy). Only the function's own
     entries under those keys are read now."""
     a = world.at().run("ledger_kinds.cut", game="G1")

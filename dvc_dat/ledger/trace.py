@@ -6,13 +6,13 @@ Items (Module § Value ``Dependencies``):
     the ``db/code/<hash 16>`` subject of the code that ran; holds when
     the function the ``fn`` item names resolves at the rev to the same subject
     (unsandboxed: the static import closure; sandbox: exactly the modules the
-    run loaded, re-hashed as they are now, on disk or installed, A38, Q37, Q39).
+    run loaded, re-hashed as they are now, on disk or installed).
 ``fn``
     the function's dotted name inside that code (``plane.measure.length``);
     holds beside a ``code`` item, which does the checking.
 ``code/<repo>``
     ``<commit 8>``; holds when the commit agrees with the environment's,
-    whatever the ``db/repo/<repo> db/commit`` row says (Q1: the
+    whatever the ``db/repo/<repo> db/commit`` row says (the
     commit is the pin). A label, not a subject. The version is not in the
     item; it stays readable from the ``db/repo/<repo>/<package>``
     clocks at the revision.
@@ -30,12 +30,12 @@ Items (Module § Value ``Dependencies``):
 ``<subject> <predicate>``
     a two-position bracket read or ``get``: the held object.
 ``<name> db/alias``
-    a load through an alias: the ``ref:`` the name resolves to (A35).
+    a load through an alias: the ``ref:`` the name resolves to.
 ``ref:<class>:<hash>``
-    a loaded value, named by its bytes; always holds (A27).
+    a loaded value, named by its bytes; always holds.
 ``eval:<name>{keys}``
     a nested eval: holds iff the nested lookup at the rev, never running,
-    yields an entry with the recorded hash (A42, A45).
+    yields an entry with the recorded hash.
 ``salt``
     the ``db/salt`` of the mount a sandboxed function ran under, when set.
 ``foreign:{"at": "<ledger>@<rev>", "name": <name>}``
@@ -44,7 +44,7 @@ Items (Module § Value ``Dependencies``):
     enters the hit test and a name moving on another ledger is no miss. ``deep`` and ``safe`` read it.
 ``q:{...}``
     a ``refs``/``values``/``value``/``select`` query (the whole query as
-    canonical JSON, ``kind`` dotted, A41, A47) -> the sorted ``ref:`` list it
+    canonical JSON, ``kind`` dotted) -> the sorted ``ref:`` list it
     answered; any other read (``all``, ``in``, a 1- or
     3-position bracket, ``history`` (recorded as ``rows``), ``last_rev``, ``get`` with
     ``since``) is ``q:{"__call__": …}`` -> a token of its result (for
@@ -165,7 +165,7 @@ def running(frame: RunFrame) -> Iterator[RunFrame]:
 
 
 def rev_text(rev: "Rev") -> str:
-    """``<ledger>@<rev>``: a revision by the ledger's name, the global reference of."""
+    """``<ledger>@<rev>``: a revision by the ledger's name, its global reference."""
     return f"{rev.ledger._store.name}@{rev.id}"
 
 

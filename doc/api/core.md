@@ -173,4 +173,4 @@ Dats and artifacts share one namespace and one index, `_index_.json`: every arti
 
 # BRIEF
 - Hand-written against `dvc_dat/core.py` and `dvc_dat/do.py` at 2.18.0; the code is the authority, and every name and signature here was read from it. The figure is hand-written SVG; edit it beside this page.
-- Each member's contract is its docstring; the tables here are generated from them (246). `Dat` is a ledger value since 2.28.0, imported as `dvc_dat.Dat` (the ledger does not export it since); its value side is documented under [DAT Ledger](ledger.md).
+- Each member's contract is its docstring; the tables here are generated from them. `Dat` is a ledger value since 2.28.0, imported as `dvc_dat.Dat` (the ledger does not export it since 3.0); its value side is documented under [DAT Ledger](ledger.md).

@@ -118,8 +118,8 @@ class Warm:
     and str by length, containers and objects summed); a result over the whole budget is returned and not kept.
 
     Invisible to the ledger: a value function calling a warm function traces the same reads, so rerunnability is
-    untouched, and a fresh-process rerun catches a broken promise as a hash that differs. In the consumer, ``kit_at(ledger,
-    rev)`` and ``load_model(asset)``.
+    untouched, and a fresh-process rerun catches a broken promise as a hash that differs. Typical warm functions load a
+    configuration kit or a model asset.
     """
 
     def __init__(self, max_bytes: Optional[int] = None) -> None:

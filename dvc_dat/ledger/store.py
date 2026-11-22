@@ -8,7 +8,7 @@ transaction), ``reading_through`` (reads routed through that transaction) and
 backend. ``SqliteStore`` is below; ``PostgresStore`` is in ``pgstore``.
 
 A SQLite ledger is a folder: ``ledger.db`` and ``art/`` (bytes by hash,
-and ``art/dats/`` where a ``Dat`` is materialised) inside it (A54). A large
+and ``art/dats/`` where a ``Dat`` is materialised) inside it. A large
 value's parts enter the art store by ``put_path`` (a copy-on-write clone where
 the filesystem can, else a streamed copy; never a hardlink) and leave by
 ``get_to``; no part's bytes are ever held in memory whole.
@@ -373,8 +373,8 @@ class ArtStore:
         return out
 
     def detach(self, *, dry_run: bool = False) -> int:
-        """Give every blob that shares its inode with another file (``st_nlink > 1``: a hardlink placed before the consumer
-        1780) an inode of its own, so an in-place write to the other name can no longer reach it; the count of such
+        """Give every blob that shares its inode with another file (``st_nlink > 1``: a hardlink placed by a release up
+        to 3.2.0) an inode of its own, so an in-place write to the other name can no longer reach it; the count of such
         blobs. Each is replaced by a clone or copy of itself (mode and mtime kept, checked against the bytes it had,
         renamed over it), so its bytes never change, a corrupt one included; the other names keep the old inode.
         ``dry_run``: only count. A read-only handle detaches its overlay's blobs only."""

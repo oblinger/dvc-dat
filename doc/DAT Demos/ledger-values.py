@@ -389,7 +389,7 @@ except Undeclared as e:
 
 # %% [markdown]
 # A refused seal leaves the value exactly as it was, unsealed, its
-# `preds` a plain dict (A43), so the stray `lens` can simply be
+# `preds` a plain dict, so the stray `lens` can simply be
 # taken out of the same object.
 
 # %%
@@ -766,7 +766,7 @@ except ConfinedWrite as e:
 # to the function's own folder, the dat being produced (not the
 # worker's scratch, not the store); reads are confined to the
 # mounted folders, the store and that folder. A function that
-# builds a folder declares a parameter `path: Path` (Q36), never a
+# builds a folder declares a parameter `path: Path`, never a
 # key: the run binds it to a fresh folder in the scratch, the seal
 # moves what was built there into the store, and the call's
 # `path=` (a control option, never hashed) names the result.
@@ -802,8 +802,8 @@ for item in sorted(far_value.dependencies):
 # - `code/geometry` — `distance` is global, so the code it ran is
 #   known only as its repo's commit.
 # - `code` — the code the name resolved to, its `Code` subject: the
-#   hash of the module's source and what it imports from its repo
-#   (A39), beside the commit.
+#   hash of the module's source and what it imports from its repo,
+#   beside the commit.
 # - `fn` — the function's dotted name inside that code.
 # - `platform` — the environment, discovered.
 #
@@ -922,7 +922,7 @@ for item in sorted(opening_clip.dependencies):
 # `-> Video` names a `Value` subclass, so the clip is sealed as it
 # was returned, no boxing. The load through `video/G1` recorded the
 # binding, the name to the bytes it resolved to, beside the value
-# item. Neither holds the subject (A35): what `clip` depends on is
+# item. Neither holds the subject: what `clip` depends on is
 # the bytes the name gives, not the entry they sit in.
 
 # %% [markdown]
@@ -983,7 +983,7 @@ print("same subject:", again_clip.subject == stable_clip.subject)
 
 # %% [markdown]
 # `video/G1` now names identical bytes, so the binding item is
-# unchanged and `clip` hits (A35, A21).
+# unchanged and `clip` hits.
 
 # %% [markdown]
 # ### Checking an entry, and evaluating without keeping
@@ -1043,7 +1043,7 @@ print("span:", wide_video.preds["span"])
 # %% [markdown]
 # `tag` is declared `many`, so a video's tags are a list and a
 # keyword matches any member. `span` is typed `json`, so a `one`
-# pred may hold a list (A36). A list under an untyped `one` pred is
+# pred may hold a list. A list under an untyped `one` pred is
 # refused at the seal.
 
 # %%
@@ -1082,7 +1082,7 @@ except AliasLoop as e:
 # %% [markdown]
 # ### A sealed pred cannot be removed
 #
-# A `remove` of a frozen pred is refused like an `add` (A38).
+# A `remove` of a frozen pred is refused like an `add`.
 
 # %%
 try:

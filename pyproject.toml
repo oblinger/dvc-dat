@@ -60,7 +60,7 @@ docs = [
 ]
 
 [tool.uv.exclude-newer-package]
-# the docs group's packages (and only theirs) resolve to releases at least two weeks old (2026-10-31)
+# the docs group's packages (and only theirs) resolve to releases at least two weeks old
 babel = "2026-10-17T00:00:00Z"
 backrefs = "2026-10-17T00:00:00Z"
 certifi = "2026-10-17T00:00:00Z"

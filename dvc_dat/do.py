@@ -17,7 +17,7 @@ never reads the filesystem; the first use builds `Dat.manager` from the
 nearest `.datconfig.yaml`.
 
 In a project whose `.datconfig.yaml` says `namespace: ledger`, `Dat.manager.ns` is a
-`LedgerNamespace` (`dvc_dat.ledger.namespace`, 1051): the same interface, its
+`LedgerNamespace` (`dvc_dat.ledger.namespace`): the same interface, its
 names the ledger's `db/mount` rows, and `mount` refused.
 """
 
@@ -121,7 +121,7 @@ def _top_level_comma(text: str) -> bool:
 
 
 def needs_hydra(word: str, multirun: bool = False) -> bool:
-    """Whether a word is Hydra's override grammar beyond today's `KEY=VALUE` (an earlier decision): `-m`, or a `+`, `++`
+    """Whether a word is Hydra's override grammar beyond today's `KEY=VALUE`: `-m`, or a `+`, `++`
     or `~` before a key; under `-m` also a value that is a choice (`a,b`) or a sweep function (`range(1,3)`). Without
     `-m` a comma is text, as it always was (`modules=a,b`): Hydra itself runs a sweep only under `-m`."""
     if word in MULTIRUN or _HYDRA_PREFIX.match(word):
@@ -455,7 +455,7 @@ RESERVED_RUN_KEYS = ("alias",)                # control options on a ledger run,
 
 def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags: set) -> int:
     """`x TARGET k=v ...` with a ledger: `rev.run(TARGET, **keys)`, found if computed before, else run and sealed
-    ; each sweep point (`-m`) is one `rev.run`.
+    each sweep point (`-m`) is one `rev.run`.
 
     TARGET is what `rev.run` takes: a dotted name through the ledger's mounts (a ledger function, its keys the
     `k=v` pairs; a spec, or a dat's run function, the overrides applied to the spec, an undotted key being

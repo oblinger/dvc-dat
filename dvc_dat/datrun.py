@@ -1,4 +1,4 @@
-"""The dat branch of a sandboxed run (1046): the Dat layer's side of ``dvc_dat.ledger.sandbox``.
+"""The dat branch of a sandboxed run: the Dat layer's side of ``dvc_dat.ledger.sandbox``.
 
 The sandbox imports nothing of the Dat layer; it reaches these through ``dvc_dat.ledger.hooks``, which
 imports this module by name the first time a dat runs in a process. Importing it imports ``dvc_dat.core``, which

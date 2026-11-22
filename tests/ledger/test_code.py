@@ -70,7 +70,7 @@ def mounted(tmp_path, monkeypatch):
     git(repo, "commit", "-q", "-m", "one")
     monkeypatch.syspath_prepend(str(repo))
     forget("code_anchor", "plane", "bare")
-    import code_anchor  # noqa: (discovery sees the checkout)
+    import code_anchor  # noqa: F401  (discovery sees the checkout)
     old = set_env_provider(None)
     L = backends.make("sqlite", tmp_path / "ledger")
     with L.transaction(by="t") as t:

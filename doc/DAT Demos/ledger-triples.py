@@ -723,7 +723,7 @@ print("db/repo/demo-game:", L.at()["db/repo/demo-game"])
 
 # %%
 with L.transaction(by="human:ann", lock=10,
-                   why=" re-baseline") as t:
+                   why="re-baseline") as t:
     new = bump(t, "schema/tape")          # patch: 0.0.0 -> 0.0.1
     t.add(t.tx, "checked", "G1,G4,G5")
 rev = t.rev

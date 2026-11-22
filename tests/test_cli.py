@@ -190,7 +190,7 @@ class TestVerbs:
 
 class TestArguments:
     def test_keyword_values_are_json_else_the_text(self):
-        """: one k=v grammar; v is JSON, else the string exactly as typed."""
+        """One k=v grammar; v is JSON, else the string exactly as typed."""
         code, out, _ = dat("echo_args", "n=12", "x=1.5", "flag=true", "z=null", "ids=[1,2]",
                            'cfg={"a":1}', "start=2026-01-01", "name=foo", 'q="12"', "e=",
                            "nan=NaN", "y=yes")
@@ -257,7 +257,7 @@ class TestArguments:
         assert code == 0 and "dat.title='Quickie'" in out and "n=3" in out
 
     def test_a_dry_run_prints_the_resolved_spec(self):
-        """: after the call, the spec the line would create -- its `dat.base` merged, the overrides
+        """After the call, the spec the line would create -- its `dat.base` merged, the overrides
         applied, resolved -- as YAML."""
         import yaml
         code, out, _ = dat("my_letters", "dat.title=Quickie", "n=3", "--dry-run")
@@ -492,7 +492,7 @@ class TestLedgerRun:
         assert code == 2 and "nothing" in err
 
     def test_a_date_reaches_the_function_as_a_string(self, tmp_path):
-        """: `start=2026-01-01` was a YAML date, refused as not JSON-encodable."""
+        """`start=2026-01-01` was a YAML date, refused as not JSON-encodable."""
         make_ledger_project(tmp_path)
         code, out, err = run_x("mnt.proj.fns.span", "start=2026-01-01", "end=2027-01-01", "n=2",
                                "alias=year", cwd=tmp_path)
@@ -528,7 +528,7 @@ def make_dat_spec_project(root: Path) -> None:
 
 @needs_just
 class TestLedgerDatRun:
-    """With `ledger:` in the config, `just run <dat spec>` is `rev.run` of the spec (1046)."""
+    """With `ledger:` in the config, `just run <dat spec>` is `rev.run` of the spec."""
 
     def test_a_spec_runs_then_hits(self, tmp_path):
         make_dat_spec_project(tmp_path)
@@ -567,7 +567,7 @@ class TestLedgerDatRun:
 
 @needs_just
 class TestTargets:
-    """`.dat/targets.just`: one recipe per mounted `@command` (A64, A65, A67)."""
+    """`.dat/targets.just`: one recipe per mounted `@command`."""
 
     def test_run_writes_the_commands_and_skips_a_hand_recipe(self, tmp_path):
         make_ledger_project(tmp_path, hand="hand:\n    @echo hand\n")

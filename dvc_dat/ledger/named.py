@@ -500,7 +500,7 @@ def _ledger_of(default: Any) -> Ledger:
 
 def at(ref: Any, default: Any = None) -> Any:
     """The plain ``Rev`` ``ref`` names: ``<ledger>@<rev>`` on any registered ledger; a bare revision on ``default``
-    (a ``Ledger`` or a name; None: the active ledger).: ``ledger.at(rev)`` works on that ledger alone."""
+    (a ``Ledger`` or a name; None: the active ledger). ``ledger.at(rev)`` works on that ledger alone."""
     text = str(ref)
     if "@" in text:
         return rev_named(text)

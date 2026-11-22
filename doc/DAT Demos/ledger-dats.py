@@ -235,9 +235,9 @@ print("db/version:", L.at()["db/repo/demo-game/demo_game.etl", "db/version"])
 # → db/version: 0.1.0: this first clean run wrote the clock
 
 # %% [markdown]
-# The spec is the whole memo key: one key, a JSON object (A38), in
-# the one `db/keys` row, numbers kept native. `path` is not a key
-# (Q36): the run bound it to a fresh scratch folder, the function
+# The spec is the whole memo key: one key, a JSON object, in
+# the one `db/keys` row, numbers kept native. `path` is not a key:
+# the run bound it to a fresh scratch folder, the function
 # built the dat there, and the seal moved the folder into the art
 # store by its manifest, as `v.seal(t)` did by hand. With no
 # `path=` on the call the result is named `anonymous/Dat${unique:}`;
@@ -255,7 +255,7 @@ print("modules:", sorted(module_paths))
 #    "demo_game/etl/detect.py"]: the package's __init__ runs too
 
 # %% [markdown]
-# The `code` item hashes the modules the run loaded (Q37, open;
+# The `code` item hashes the modules the run loaded (open;
 # lean): this entry's code is `dat.py` and `detect.py`. An edit to
 # `detect.py` misses it, and a spec naming another stage is
 # another `code` subject; `fn` names the function inside it.
@@ -416,7 +416,7 @@ print("model matches:", model_dat.matches(rev))     # → model matches: False, 
 # %% [markdown]
 # A sandboxed value's dependencies pin the modules a stage loaded,
 # not the repo's commit, so `detections` still matches. `track.py` changed, so the tracks' `code` item moved. The
-# model reads as stale too: `matches` never runs a stage (A42), and
+# model reads as stale too: `matches` never runs a stage, and
 # its nested `tracks` item has no entry that holds at this rev yet.
 
 # %%
@@ -600,7 +600,7 @@ print("latest scores:", {game: model_ref.preds["metrics.score"]
 
 # %% [markdown]
 # Nothing is loaded: `Ref.preds` and `Ref.sealed_at` come with the
-# rows, so "latest" by revision is a compare of `sealed_at` (A41).
+# rows, so "latest" by revision is a compare of `sealed_at`.
 # By `version` it would be a semver compare, since preds are
 # strings.
 
@@ -627,7 +627,7 @@ print("models read:", len(json.loads(scores_table.dependencies[q_items[0]])))   
 
 # %% [markdown]
 # The query inside the function is a dependency item, `q:` and its where
-# clause, holding the refs it answered (A41): four models, two per
+# clause, holding the refs it answered: four models, two per
 # normie game. Moving G3 into the set makes G3's model stale, its
 # retrain is a fifth normie model, and the table's query now
 # answers differently: a miss, not a stale hit.
@@ -656,7 +656,7 @@ print("config:", Path(".datconfig.yaml").read_text())   # → config: default: r
 # its `default:` names (`root`: the root ledger, a SQLite folder under
 # `data/` when no `root:` key says where); `DAT_LEDGER`, when set, overrides
 # the walk, which is how a sandbox worker in a scratch cwd finds its
-# parent's ledger (A44). A `mounts:` key is sugar for the mount
+# parent's ledger. A `mounts:` key is sugar for the mount
 # rows this notebook wrote by hand:
 #
 # ```yaml

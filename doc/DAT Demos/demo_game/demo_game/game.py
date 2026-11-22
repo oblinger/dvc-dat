@@ -98,7 +98,7 @@ def poster(rev, *, game: str) -> dict:
 
 @dat.fn
 def noisy(rev, *, game: str) -> dict:
-    """A nondeterministic stand-in ('s case): runs disagree."""
+    """A nondeterministic stand-in (the case): runs disagree."""
     time.sleep(1)                   # long enough for two to race
     return {"game": game, "draw": random.random()}
 

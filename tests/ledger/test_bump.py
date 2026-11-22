@@ -1,7 +1,7 @@
-"""1044: a code version lives in its source. ``bump_source`` edits ``__version__``; ``bump`` refuses
+"""A code version lives in its source. ``bump_source`` edits ``__version__``; ``bump`` refuses
 ``db/repo/`` subjects; a declared version counts only from a clean checkout; a clean seal moves the
 ``db/repo/<repo>/<package> db/version`` clock to the version the run was exposed to, one per package, and
-``db/repo/<repo> db/commit`` to the commit of the latest clean run (B)."""
+``db/repo/<repo> db/commit`` to the commit of the latest clean run."""
 
 import re
 import warnings
@@ -11,7 +11,7 @@ import pytest
 from dvc_dat.ledger import Checkout, Env, NotClean, Ref, Value, bump, bump_source
 from dvc_dat.ledger.code import installed_version
 from dvc_dat.ledger.rev import fixed_one
-from test_code import forget, git, installed, mounted  # noqa: (fixtures)
+from test_code import forget, git, installed, mounted  # noqa: F401  (fixtures)
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ def test_bump_refuses_clock_subjects_and_writes_nothing(L):
 
 
 def test_installed_version_is_the_attr_only_from_a_clean_checkout(installed):
-    import geom1037  # noqa:
+    import geom1037  # noqa: F401
 
     def env(dirty):
         return Env({"r": Checkout(None, "abcdef0123456789", dirty, installed)}, "p")
@@ -113,7 +113,7 @@ def test_a_clean_seal_moves_the_clock_once(mounted):
 
 
 def test_the_clocks_are_db_predicates(mounted):
-    """: ``db/version`` and ``db/commit`` are hidden from ``preds``, kept by ``t[s] = {...}``,
+    """``db/version`` and ``db/commit`` are hidden from ``preds``, kept by ``t[s] = {...}``,
     fixed at ``one``; no bare ``version`` or ``commit`` row is written."""
     L, repo = mounted
     head = git(repo, "rev-parse", "HEAD")

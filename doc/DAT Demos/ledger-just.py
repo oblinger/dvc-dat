@@ -171,7 +171,7 @@ with L.transaction(by="human:ann") as t:                 # rev 9
 # %% [markdown]
 # The dat is a value. It is
 # `rev.run("mnt.demo_game.etl.model.train", game="G1", path="model/prod")`:
-# `path=` names the result and builds its folder there (Q36).
+# `path=` names the result and builds its folder there.
 #
 # The file's contents are the whole set of keys; a key on the line
 # overrides the file's. Handing the model to prod is the name, the
@@ -330,7 +330,7 @@ with L.transaction(by="human:ann") as t:                 # rev 9
 # It is
 # `t["game/G1", "texture"] = "hardwood"`.
 #
-# A row on the named subject, literal (A34): on `game/G1` it is a
+# A row on the named subject, literal: on `game/G1` it is a
 # fact about the game, not about its cut, and it is never a seal.
 # There is no `just set <hash> game=G2`: a wrong pred on a sealed
 # value is a new seal and an alias move, made by `just run` or, in
@@ -366,7 +366,7 @@ with L.transaction(by="human:ann") as t:                 # rev 9
 # It is
 # `t.add("db/pred/game", "db/index", "true")`.
 #
-# The store builds the index over existing rows itself (Q18), so
+# The store builds the index over existing rows itself, so
 # there is nothing to back-fill; the count says how much the index
 # covers.
 #
@@ -430,7 +430,7 @@ with L.transaction(by="human:ann") as t:                 # rev 9
 # ## What the recipes hide
 #
 # What the Python notebooks spell out on every call, and where each
-# recipe gets it instead; this is the just layer's input (Q4).
+# recipe gets it instead; this is the just layer's input.
 #
 # - **The ledger** — `Ledger()`: `DAT_LEDGER` if set, else the walk
 #   up to `.datconfig.yaml`.

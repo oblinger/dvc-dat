@@ -1,4 +1,4 @@
-"""Namespace latent bugs (deep scan round 4, 2026-10-27): a name that leaves its mount, a folder at a
+"""Namespace latent bugs (deep scan round 4): a name that leaves its mount, a folder at a
 dotted at, an unreachable ledger mount, a null in a mounted file, a remount serving the old content."""
 import subprocess
 import sys
@@ -58,7 +58,7 @@ def sbx(tmp_path, monkeypatch, backend):
     monkeypatch.syspath_prepend(str(repo))
     for m in [m for m in sys.modules if m == "sbx" or m.startswith("sbx.")]:
         del sys.modules[m]
-    import sbx  # noqa:
+    import sbx  # noqa: F401
     old = set_env_provider(None)
     L = backends.make(backend, tmp_path / "ledger")
     with L.transaction(by="t", lock=10) as t:

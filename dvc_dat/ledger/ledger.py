@@ -1,11 +1,11 @@
-"""``Ledger``: the store handle. One constructor (A49), ``at`` for views, ``transaction`` for writes.
+"""``Ledger``: the store handle. One constructor, ``at`` for views, ``transaction`` for writes.
 
 A ledger is a folder holding the database and the art store (A54.2, also
 written ``sqlite://<folder>``), or a URI whose scheme a triples backend is
 registered for (``postgresql://…``, ``pgstore``); its location is either, and
 where its bytes live beyond this machine is its row ``(db, db/values, <uri>)``
 (``backends``). ``Ledger(location)`` opens it; ``Ledger()`` opens the project's *active*
-ledger (A37, A44): ``DAT_LEDGER``, else the ``default:`` of the nearest
+ledger: ``DAT_LEDGER``, else the ``default:`` of the nearest
 ``.datconfig.yaml`` at or above the working directory, each a name (``root``,
 or one registered on root) or a location. ``root:`` in that file is the root
 ledger, whose registry is the list of every other ledger (``named``);
@@ -367,7 +367,7 @@ class Ledger:
         self.close()
 
     def _assert_mounts(self, cfg: Path) -> None:
-        """``mounts:`` sugar: assert the rows when they differ from what the ledger holds (A47, A54.3). A key is
+        """``mounts:`` sugar: assert the rows when they differ from what the ledger holds (A54.3). A key is
         the mount's name, ``mnt.<prefix>`` as ``t.ns.mount`` takes it; the rows are ``db/mount/<prefix>``."""
         mounts = _read_config(cfg).get("mounts") or {}
         if not isinstance(mounts, dict) or not mounts:

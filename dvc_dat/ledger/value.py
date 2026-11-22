@@ -9,7 +9,7 @@ read-only mapping and fixes ``subject``, ``rev`` and ``dependencies``. A
 subclass's own ``__init__`` need not call ``super().__init__``. Shipped
 subclasses: ``Value.Blob`` (any Python object, pickled), ``Value.Table`` (parquet),
 ``dvc_dat.core.Dat`` (a dat: its folder, encoded as its content manifest), and ``Video`` (segments plus
-a manifest, read lazily, ``dvc_dat.ledger.video``).
+a manifest, read lazily; ``dvc_dat.ledger.video``).
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ class Value:
 
     @property
     def name(self) -> Optional[str]:
-        """The value's one name (Q36): an alias, relative to the data folder, not part of its identity.
+        """The value's one name: an alias, relative to the data folder, not part of its identity.
 
         Saved: the alias naming it at the head (the latest written), else ``None``. Unsaved: the name a
         save will give it. Setting it on a saved value moves its name in a revision of its own (a name
@@ -654,7 +654,7 @@ def takes_name(cls: type) -> bool:
 
 
 def ledger_class(*, preds: Iterable[str] = ()):
-    """Class decorator: the pred names a ``Value`` subclass's values may carry (Q22); writes nothing.
+    """Class decorator: the pred names a ``Value`` subclass's values may carry; writes nothing.
 
     A name that is empty, not a ``str``, or starts ``db/`` is ``TypeError``, as is decorating a class that is not a
     ``Value``.
@@ -673,7 +673,7 @@ def ledger_class(*, preds: Iterable[str] = ()):
 
 
 class Blob(Value):
-    """Any pickleable object; ``obj`` is the object. Declares no preds (A16).
+    """Any pickleable object; ``obj`` is the object. Declares no preds.
 
     Plain data is encoded canonically: within ``dict``, ``list``, ``tuple``, ``set`` and ``frozenset``
     (exactly those types), every dict's items and every set's members are written in one order, chosen from

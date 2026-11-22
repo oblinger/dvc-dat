@@ -123,7 +123,7 @@ def _listing(parts: List[Tuple[Path, Fraction, Fraction, Fraction]], dest: Path)
     """An ``ffmpeg`` concat listing of ``parts``, each ``(path, video start, from, to)``: the file's own timestamps
     start at its video's start, and it covers ``[from, to)`` seconds of the joined video. Without the two the concat
     demuxer starts each file at its earliest stream and advances by its longest, so an audio packet running past
-    a segment's last frame, or a first segment's B-frame delay, moves every later frame (2026-11-11).
+    a segment's last frame, or a first segment's B-frame delay, moves every later frame.
     The ends are rounded to microseconds, the listing's unit, never the lengths, so the rounding never adds up."""
     quote = chr(39) + chr(92) + chr(39) + chr(39)
     dest.write_text("".join(f"file '{str(p).replace(chr(39), quote)}'\ninpoint {_time(_us(start))}\n"

@@ -145,7 +145,7 @@ def _quote_text(text: str) -> str:
     if "${" not in text:
         return text
     try:
-        import omegaconf  # noqa:
+        import omegaconf  # noqa: F401
     except ImportError:
         raise ValueError(f"{text!r}: a call-site value is data, kept as given; on the base install it may hold no "
                          f"`${{` (its escape, `\\${{`, is the expand tier's); {_INSTALL}") from None
@@ -298,7 +298,7 @@ _OLD_BUILTINS = {"YYYY": "${now:%Y}", "YY": "${now:%y}", "MM": "${now:%m}", "DD"
 
 
 def refuse_old_name(template: Any) -> None:
-    """`ValueError` for a `dat.name` holding a reference in the `{…}` grammar retired in 3.0 (an earlier decision),
+    """`ValueError` for a `dat.name` holding a reference in the `{…}` grammar retired in 3.0,
     naming its new spelling; anything else passes."""
     if not isinstance(template, str):
         return

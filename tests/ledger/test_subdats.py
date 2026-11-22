@@ -1,4 +1,4 @@
-""": a dat in a dat is a repo in a repo. The subdat is out of its parent's bytes and hashes, seals with
+"""A dat in a dat is a repo in a repo. The subdat is out of its parent's bytes and hashes, seals with
 the parent as a value of its own, named ``<parent>/<relpath>`` and reached by that name alone."""
 
 import json

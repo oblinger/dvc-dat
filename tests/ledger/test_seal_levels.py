@@ -7,7 +7,7 @@ import pytest
 
 from dvc_dat.ledger import NotEvaluated, Ref, Value
 from ledger_kinds import CALLS
-from test_memo import world  # noqa: (the fixture)
+from test_memo import world  # noqa: F401  (the fixture)
 
 KEYS = dict(game="G1")
 

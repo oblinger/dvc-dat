@@ -1,6 +1,6 @@
 """``dat.fn``, ``Fn`` and ``run`` (``Fn.__call__``): a revision function resolved at a ``Rev``.
 
-``@dat.fn`` (``from dvc_dat import dat``) declares and returns the function unchanged (A52): a plain call
+``@dat.fn`` (``from dvc_dat import dat``) declares and returns the function unchanged: a plain call
 runs the body and returns an unsealed ``Value``, recording nothing;
 ``@dat.fn(reproducible=...)`` adds a claim about the function (``FnMark``, ``claim``).
 ``rev.ns.load(name)`` resolves a dotted name at a revision; a function comes
@@ -13,7 +13,7 @@ key is the expanded spec, and it receives the dat made from it).
 Calling the ``Fn`` is ``run``: a memo lookup over
 every entry at the top whose ``db/fn`` and ``db/keys`` rows match, each
 candidate's dependencies matched against the rev, the latest-sealed match winning
-(Q20, A20); on a miss, run, trace its reads, and send the result where ``seal=``
+on a miss, run, trace its reads, and send the result where ``seal=``
 says: ``"get"`` never runs; ``False`` keeps nothing; ``True`` seals it
 locally; a ``Ledger`` (the default: the fn's own) or an open ``Transaction`` saves
 it as the memo entry, ``db/fn``, ``db/keys`` and ``db/provenance
@@ -46,8 +46,8 @@ from . import hooks
 if TYPE_CHECKING:
     from .rev import Rev
 
-#: The control options of a call (Q41): never keys, never hashed. A function may declare one as a
-#: key and is then called through ``kwargs=``; a declared ``path`` is the folder it builds (Q36).
+#: The control options of a call: never keys, never hashed. A function may declare one as a
+#: key and is then called through ``kwargs=``; a declared ``path`` is the folder it builds.
 RESERVED_KEYS = ("seal", "clean", "path", "kwargs")
 #: The name a folder-producing miss gets with neither ``path=`` nor a template (as ``Dat.create``).
 ANONYMOUS = "anonymous/Dat${unique:}"
@@ -92,7 +92,7 @@ class RunTrace:
     the ``db/code/<hash 16>`` item's rows; ``repo`` and ``dirty`` the checkout that vouches for an
     unsandboxed run (``repo`` ``None`` outside any), for the code check at a late save. ``clock`` is
     ``(repo, package, version, commit)`` of the code that ran, sandboxed or not, for the
-    ``db/repo/<repo>/<package> db/version`` and ``db/repo/<repo> db/commit`` a seal advances (1044);
+    ``db/repo/<repo>/<package> db/version`` and ``db/repo/<repo> db/commit`` a seal advances;
     ``None`` outside any checkout or when the code declares no version. ``reproducible`` is the function's claim as
     its ``db/reproducible`` row holds it (``claim``), ``None`` for no row. ``at`` is the revision the run read, its
     ``db/at`` row; ``None`` only on a seal record written before the row existed. ``reduce_from`` and
@@ -301,11 +301,11 @@ def fn(func: Optional[Callable] = None, *, reproducible: Any = None) -> Any:
     """``@dat.fn`` / ``@dat.fn(reproducible=...)``: mark a value function.
 
     It takes the ``Rev`` first and keywords after, and returns a ``Value``. ``func`` comes back unchanged and still
-    callable (A52): a plain call runs the body with whatever ``Rev`` it is given, records nothing and seals nothing,
+    callable: a plain call runs the body with whatever ``Rev`` it is given, records nothing and seals nothing,
     which is how it is unit-tested; nothing is written on import.
 
     The return annotation is required (``TypeError`` at decoration): a ``Value`` subclass means the result must be
-    one; any other annotation means a bare result is wrapped in ``Value.Blob`` (A31). A non-callable or a class is
+    one; any other annotation means a bare result is wrapped in ``Value.Blob``. A non-callable or a class is
     ``TypeError`` too.
 
     ``reproducible`` (``FnMark``, the grammar in ``claim``) is how far a rerun of it can be trusted
@@ -440,14 +440,14 @@ def returns_class(func: Callable) -> Optional[type]:
 
 
 def encode_keys(kw: Dict[str, Any]) -> Dict[str, Any]:
-    """``db/keys``: a ``Value``/``Ref`` top-level key as ``ref:<class>:<hash>``, the rest native JSON (A17, A38)."""
+    """``db/keys``: a ``Value``/``Ref`` top-level key as ``ref:<class>:<hash>``, the rest native JSON."""
     from .rev import Ref
 
     def nested(x: Any, k: str) -> Any:
         # what JSON would turn into another value is refused, never collapsed into another call's memo
         # key: a non-str dict key (1 as "1"), a NaN or an infinity; a tuple is its list, as documented
         if isinstance(x, (Value, Ref)):
-            raise TypeError(f"key {k!r}: a Value or Ref is a key only at the top level, never nested (A44)")
+            raise TypeError(f"key {k!r}: a Value or Ref is a key only at the top level, never nested")
         if isinstance(x, dict):
             bad = [a for a in x if not isinstance(a, str)]
             if bad:
@@ -562,7 +562,7 @@ def mounted_name(dotted: str) -> str:
 
 def mount_prefix(at: str, where: str) -> str:
     """The prefix of the ``db/mount/<prefix>`` rows a mount named ``at`` writes: ``at`` is ``mnt.<prefix>``
-    , and anything outside ``mnt.`` (``mnt`` alone included) is ``ValueError``; nothing is prefixed for
+    and anything outside ``mnt.`` (``mnt`` alone included) is ``ValueError``; nothing is prefixed for
     you."""
     rest = at[len(MNT) + 1:] if at.startswith(MNT + ".") else ""
     if not rest or not all(rest.split(".")):
@@ -609,7 +609,7 @@ def resolve_in_process(name: str) -> Any:
 
 
 def path_template(default: Any) -> Optional[str]:
-    """A declared ``path`` parameter's default, the path template (Q36); ``None`` for no default."""
+    """A declared ``path`` parameter's default, the path template; ``None`` for no default."""
     if default is inspect.Parameter.empty or default is None:
         return None
     if not isinstance(default, (str, os.PathLike)):
@@ -779,7 +779,7 @@ class Fn:
     """True for a ``@dat.reduce_fn``: ``rev.reduce`` runs it, ``rev.run`` refuses it."""
 
     def __repr__(self) -> str:
-        """``<Fn plane.measure.length@2.7.1>``: the name, ``@`` its code's version (1037)."""
+        """``<Fn plane.measure.length@2.7.1>``: the name, ``@`` its code's version."""
         return f"<Fn {self}>"
 
     def __str__(self) -> str:
@@ -810,7 +810,7 @@ class Fn:
         """``f(k=v, ...)`` or ``f(kwargs={...})``: eval.
 
         The control options are exactly ``seal``, ``clean``, ``path`` and ``kwargs``, never keys and never hashed
-        (Q41).
+        .
 
         ``seal``: where the result goes ([Running][running]). ``"get"``: the saved result if one holds, else
         ``None``; never runs. ``False``: run, keep nothing; the trace is on the result. ``True``: run, seal it locally
@@ -822,12 +822,12 @@ class Fn:
         saved under.
 
         ``clean=True``: the code must be a clean representation of a version, the checkout clean and at the commit the
-        rev's ``db/repo/<repo> db/commit`` row names, else ``NotClean`` (Q39), before any lookup; ``False`` (default):
+        rev's ``db/repo/<repo> db/commit`` row names, else ``NotClean``, before any lookup; ``False`` (default):
         a sandboxed call runs at HEAD, clean or dirty. An unsandboxed call needs the function's code in a clean git
         checkout regardless, else ``NotEvaluated``.
 
         ``path``: the result's name, relative to the data folder (``<art store>/dats``), its folder there a view when
-        it is a ``Dat``; an absolute path makes the folder there and names nothing (Q36). A hit asked for under a new
+        it is a ``Dat``; an absolute path makes the folder there and names nothing. A hit asked for under a new
         name takes that name. Keys bind to the signature with defaults applied; ``kwargs={...}`` passes the whole key
         set instead, for a key that is also a control option's name; inline keys beside it are ``TypeError``.
 
@@ -1143,7 +1143,7 @@ def seal_level(name: str, plain: "Rev", seal: Any, clean: Any, path: Any) -> Any
 
 
 def check_clean(fn: Fn, plain: "Rev", env: Env) -> None:
-    """``clean=True`` (Q39): the checkout clean and at the commit ``plain``'s ``db/repo/<repo> db/commit`` row names."""
+    """``clean=True``: the checkout clean and at the commit ``plain``'s ``db/repo/<repo> db/commit`` row names."""
     repo = fn._info.get("repo") if fn.code.sandboxed else repo_of(env, fn.module)
     code = env.code.get(repo) if repo else None
     if code is None:
@@ -1160,9 +1160,9 @@ def check_clean(fn: Fn, plain: "Rev", env: Env) -> None:
 
 
 def fresh_name(ns: Any, template: str, keys: Dict[str, Any]) -> str:
-    """The path template expanded with the call's keys through the ledger namespace ``ns`` (Q36):
+    """The path template expanded with the call's keys through the ledger namespace ``ns``:
     ``ns.expand`` counts ``${unique:}`` until no name holds a value there and no folder is at it; without
-    ``${unique:}`` the name moves to the new value (A70)."""
+    ``${unique:}`` the name moves to the new value."""
     text = ns.expand(template, **keys)
     if not text:
         raise TypeError(f"path template {template!r} expanded to {text!r}, not a path")
@@ -1170,7 +1170,7 @@ def fresh_name(ns: Any, template: str, keys: Dict[str, Any]) -> str:
 
 
 def place(ledger: Any, value: Value, target: str) -> Value:
-    """``path=`` on a result (Q36, A70): relative, the value's name, its folder (a ``Dat``) rebuilt at
+    """``path=`` on a result: relative, the value's name, its folder (a ``Dat``) rebuilt at
     ``<data folder>/<name>`` as a view; absolute, the folder made there, no name. Unsaved
     (``seal=False`` or ``True``): the name is set on the object, saved with it."""
     if os.path.isabs(target):
@@ -1263,7 +1263,7 @@ def lookup(plain: "Rev", name: str, enc: str, widen: Sequence[str] = ()) -> Opti
     """The latest-sealed entry for ``(name, keys)`` whose dependencies hold at ``plain``; never runs.
     The memo index (``policy.reduced``) skips a candidate whose platform the policy already rules out;
     every other candidate is judged in full (``trace_matches``, ``widen`` added to the policy). A spec-only copy
-     holds no bytes to hand back: it is no hit."""
+    holds no bytes to hand back: it is no hit."""
     from .rev import Ref
 
     top = plain.ledger.at()

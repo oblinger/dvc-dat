@@ -635,7 +635,7 @@ class DatManager:
         Merge `dat.base`, merge `kwargs` into `dat.kwargs`, run `validate_spec`, place it, write `_spec_.yaml` with
         its keys sorted, so equal specs give the same bytes (no `_result_.yaml` is written). `spec` may be a dict or a
         dotted name loaded through `ns`. `kwargs` are data
-        : they reach `dat.kwargs` as given, `${` and all (`spec` and `path` are this call's own names,
+        they reach `dat.kwargs` as given, `${` and all (`spec` and `path` are this call's own names,
         never keywords). The folder is `path` if given, else the spec's `dat.name` template, else
         `anonymous/Dat${unique:}`, under the first dat folder; `dat.target_exists` says what happens when the folder is
         already there -- `FileExistsError` by default, and `use` returns the dat already there. Every `${…}` in the
@@ -695,7 +695,7 @@ class DatManager:
         spec.pop(_NAME_KEY)
         check_preds(spec)
         if own is not None:
-            Dat.set(spec, DAT_NAME, own)            # the template, never its resolution (Q36)
+            Dat.set(spec, DAT_NAME, own)            # the template, never its resolution
         within = _within(os.path.realpath(path), self._dat_folders[0])
         if within:
             Dat.set(spec, DAT_NAME, template if "${" in template else self._get_path_name(path))
@@ -1679,8 +1679,8 @@ class Dat(Value, metaclass=_DatMeta):
         """The dat already in the folder ``path``, its spec and results read from ``_spec_.yaml`` and ``_result_.yaml``.
 
         A value whose bytes are the folder's content manifest; each file reads as ``{}`` when absent. ``name`` is the
-        name a save gives it. ``Dat.create(spec=...)`` and ``Dat.load(name)`` make one through the dat manager ([DAT
-        Class API](https://github.com/oblinger/dvc-dat/blob/main/doc/DAT%20Design/DAT%20API/DAT%20Class%20API.md)).
+        name a save gives it. ``Dat.create(spec=...)`` and ``Dat.load(name)`` make one through the dat manager ([Dat,
+        DatManager, DatContainer](https://oblinger.github.io/dvc-dat/api/core/)).
         """
         if not isinstance(path, (str, Path)):
             raise TypeError(
@@ -2459,7 +2459,7 @@ class _DatPreds(dict):
 def _holds(dest: Path, files: Dict[str, str], store: Any) -> bool:
     """Does the folder hold exactly these files with these hashes?  A file standing as `store.stamp` recorded it (same
     inode, size, mtime and ctime) is not re-hashed; any other is, and a folder found to hold them is stamped again. A
-    file that is its blob's own inode (a hardlink placed before) is not held, so the folder is placed anew
+    file that is its blob's own inode (a hardlink placed by an older release) is not held, so the folder is placed anew
     and the alias cut. A subdat placed inside it is not among them."""
     from .ledger.store import file_sha, stamp_holds
 
