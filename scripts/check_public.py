@@ -38,6 +38,11 @@ ALLOW = {
     "doc/about.md": {"person"},
 }
 
+# Exact text one file may hold: the package author's full name in its metadata.
+ALLOW_TEXT = {
+    "pyproject.toml": ("Dan Oblinger",),
+}
+
 
 def tracked() -> list:
     out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout
@@ -54,6 +59,8 @@ def hits(path: str):
         skip = skip | {"wiki link"}          # TOML's `[[table]]` arrays
     for n, line in enumerate(text.splitlines(), 1):
         line = NOQA.sub("", line)            # a linter code (`noqa: F401`) is not a tracking id
+        for allowed in ALLOW_TEXT.get(path, ()):
+            line = line.replace(allowed, "")
         for kind, pattern in PATTERNS.items():
             if kind not in skip and pattern.search(line):
                 yield n, kind, line.strip()
