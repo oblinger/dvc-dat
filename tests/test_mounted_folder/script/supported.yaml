@@ -4,8 +4,8 @@ datasets:
 - volley10
 - arron4    # Examples of higher resolution games
 metrics:
-- team_highlight.money  # Jason agreed money metric for team highlights 
+- team_highlight.money  # the agreed money metric for team highlights
 - team_highlight.precision # Just the precision portion of this metric
-- player_highlight.money # Jason agreed, include player ID
-- basket_stats.money # Jason agree, metric for points, player, make-miss stats
+- player_highlight.money # the agreed money metric for player highlights, player ID included
+- basket_stats.money # the agreed money metric for points, player and make-miss stats
 - p_metric # used in 2022
