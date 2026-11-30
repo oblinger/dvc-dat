@@ -8,6 +8,7 @@ description = "Datomic for Python — a functional DB for ML experiment tracking
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
+authors = [{name = "Dan Oblinger"}]
 dependencies = [
     "pyyaml",
 ]
