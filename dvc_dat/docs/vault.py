@@ -1,7 +1,7 @@
 """The MkDocs plugin `dat-vault`: a site built over an Obsidian anchor vault, and its method tables.
 
 A repo's `doc/` is both the MkDocs source and an Obsidian vault: its pages carry grammar only Obsidian and
-HookAnchor read. The files keep all of it; this plugin rewrites the page MkDocs renders, and nothing on disk.
+other vault tools read. The files keep all of it; this plugin rewrites the page MkDocs renders, and nothing on disk.
 
 - `[[X]]`, `[[X|Label]]`, `[[X#Heading]]`: a link to the site page whose basename is X, plain text when none.
 - The `:>>` breadcrumb is dropped; `-[[X]]-` becomes a bold title; a dispatch table's separator rows

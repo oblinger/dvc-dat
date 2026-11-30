@@ -1,8 +1,8 @@
-"""Fail when a tracked file refers to a private workspace: its notes links, paths, people, tracking ids or employer.
+"""Fail when a tracked file refers to a private workspace: its notes links, paths, people, ids, tools or employer.
 
 This repository is public. A reference to a private notes vault, a home-directory path, a colleague's name, an
-internal ticket number or an internal codebase means nothing to a reader here and leaks what should stay private,
-so every tracked text file is scanned for those shapes and any hit fails the run.
+internal ticket number, a private tool or an internal codebase means nothing to a reader here and leaks what
+should stay private, so every tracked text file is scanned for those shapes and any hit fails the run.
 
     python scripts/check_public.py            # every file `git ls-files` lists
     python scripts/check_public.py FILE ...   # just these
@@ -18,10 +18,12 @@ from pathlib import Path
 PATTERNS = {
     "vault link": re.compile(r"\b(?:ha|hook)://"),
     "wiki link": re.compile(r"\[\[[A-Za-z@][^\]\[\n\"'`]*\]\]"),
-    "private path": re.compile(r"~/ob\b|/Users/[A-Za-z]|-Users-[A-Za-z]|\bkmr\b|\bclaude-\d+/"),
-    "person": re.compile(r"\b(?:Dan|Juan|Martin)\b|\bhuman:dan\b"),
+    "private path": re.compile(r"~/ob\b|/Users/[A-Za-z]|-Users-[A-Za-z]|\bkmr\b|\bclaude-\d+/|\bgrove/|svgrove"),
+    "person": re.compile(r"\b(?:Dan|Juan|Martin|Jason)\b|\bhuman:dan\b"),
     "tracking id": re.compile(r"\bSVP(?![a-z])|\bDAT ?\d{3,4}\b|\b\d{3,4} [QAR]\d+\b|\bF\d{3,4}\b|\bT\d{3,4}\b"
-                              r"|\bTink\b|\brows? \d{3,4}\b|\bR0\d{3}\b|\b\d{4} decision \d|\bQ\d{1,2} \((?:[A-E]|i+)\)"),
+                              r"|\bTink\b|\b(?:DKS|DKT|ATT) ?\d+\b"
+                              r"|\brows? \d{3,4}\b|\bR0\d{3}\b|\b\d{4} decision \d|\bQ\d{1,2} \((?:[A-E]|i+)\)"),
+    "private tool": re.compile(r"hook ?anchor|\brepo_sweep\b", re.IGNORECASE),
     "organization": re.compile(r"sv-pipe|sportsvisio|\bALG2\b|svisio|algorithms2", re.IGNORECASE),
 }
 
