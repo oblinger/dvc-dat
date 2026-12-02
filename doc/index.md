@@ -8,6 +8,8 @@ hide:
 <div class="front-hero">
 <p class="front-headline">Every result remembers how it was made.</p>
 <p class="front-lede">A ledger for Python work: each result is stored with the exact code and inputs that produced it.</p>
+<p class="front-terms"><strong>ledger</strong>: an append-only database of facts; every write is a new revision, and nothing is overwritten.<br>
+<strong>dat</strong>: a folder that is its own recipe: its spec, the files a run wrote, and its result.</p>
 <p class="front-buttons">
 <a class="md-button md-button--primary" href="DAT%20Demos/demo-rerunning/">See it work</a>
 <a class="md-button" href="https://github.com/oblinger/dvc-dat">Read the code</a>
@@ -17,7 +19,7 @@ hide:
 <div class="front-cards">
 <div class="front-card">
 <p class="front-card-q">Where did this number come from?</p>
-<p>Every result names the code and inputs that made it, down to the bytes of each module it loaded.</p>
+<p>Every result names the code and inputs that made it, down to <a href="api/ledger/#the-execution-environment">the bytes of each module it loaded</a>.</p>
 </div>
 <div class="front-card">
 <p class="front-card-q">What did we know last month?</p>
@@ -28,6 +30,22 @@ hide:
 <p>One call rebuilds a result at its own commit and says whether it reproduced.</p>
 </div>
 </div>
+
+```python
+from dvc_dat.ledger import Ledger
+L = Ledger("experiments", create=True)
+with L.transaction(by="human:me") as t:
+    t.ns.mount("mnt.exp", root="exp", repo="my-experiments")
+model = L.at().run("mnt.exp.train.fit", lr=1e-3)
+L.at().pin(model); print(L.at().rerun(model).outcome)  # reproduced
+```
+
+`my-experiments` is your own git repository and `fit` a function in its `exp/train.py`; the
+[Rerunning](DAT%20Demos/demo-rerunning.ipynb) notebook runs these steps end to end. Install:
+
+```bash
+pip install "git+https://github.com/oblinger/dvc-dat"
+```
 
 <div class="front-figure">
 <a href="DAT%20Architecture/"><img src="DAT%20Architecture.svg" alt="DAT Architecture: the dat, the ledger, and where they meet"></a>
