@@ -14,7 +14,7 @@
 
 # %% [markdown]
 # <!-- contents: written by add_contents.py -->
-# **Triples**
+# **API walkthrough**
 #
 # Contents:
 #
@@ -92,6 +92,10 @@ def show_file(path):
 
 
 # %% [markdown]
+# # API walkthrough
+#
+# The library from Python, in three parts: triples, values and dats.
+#
 # # Triples
 #
 # The ledger is a quad store: every fact is a row

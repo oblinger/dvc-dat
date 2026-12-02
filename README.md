@@ -5,9 +5,14 @@
 
 **Every result remembers how it was made.**
 
+For people whose experiments, evaluations or data pipelines produce numbers that have to be traced and rebuilt.
+
 dvc-dat is a ledger for Python work. Run a function through it and the result is stored with the exact code and
 inputs that produced it. Later you can ask where any number came from, rebuild it, or read the whole record as it
 stood last month.
+
+- **ledger** — an append-only database of facts: every write is a new revision, and nothing is overwritten.
+- **dat** — a folder that is its own recipe: its spec, the files a run wrote, and its result.
 
 ## What you get
 
@@ -23,7 +28,7 @@ stood last month.
 Your functions stay ordinary Python in an ordinary git repository, marked with one decorator, `@dat.fn`. The ledger
 is a folder on your disk, or a Postgres database when a team shares one.
 
-## In ten lines
+## In nine lines
 
 An illustration: `my-experiments` stands for your own git repository, whose `exp/train.py` holds a function
 `fit(rev, *, lr: float)` marked `@dat.fn`. The [Rerunning](https://oblinger.github.io/dvc-dat/DAT%20Demos/demo-rerunning/) 
@@ -42,6 +47,12 @@ again = L.at().run("mnt.exp.train.fit", lr=1e-3)  # remembered
 L.at().pin(model)
 print(L.at().rerun(model).outcome)                # reproduced
 ```
+
+- **`transaction(by=...)`** — a set of writes that becomes one revision; `by=` names who made it.
+- **`ns.mount("mnt.exp", ...)`** — the repo's `exp/` folder answers to the dotted names `mnt.exp.*`.
+- **`L.at()`** — the ledger as of its latest revision; `L.at(3)` is it as of revision 3.
+- **sealed** — stored under the hash of its content, with the commit and inputs that made it; never changed.
+- **`pin`** — tags the commit that made the result, so `rerun` can check it out again and compare.
 
 ## Install
 
@@ -62,3 +73,4 @@ Python 3.11 or later. The extras, a clone, running from a shell and the test sui
 | One task at a time | [How-to](https://oblinger.github.io/dvc-dat/how-to/) |
 | Every function | [API reference](https://oblinger.github.io/dvc-dat/api/) |
 | To install<br>or test it | [Install, run and test](https://oblinger.github.io/dvc-dat/install/) |
+| The licence (MIT)<br>and version | [About](https://oblinger.github.io/dvc-dat/about/) |
