@@ -1,0 +1,79 @@
+/* The front page (doc/index.md): hero, buttons, three question cards, the figure, the facts and the nav line.
+   Colors come from the theme's variables, so a dark palette, if one is added, needs nothing here. */
+
+.front-hero {
+  text-align: center;
+  margin: 1.5rem 0 2rem;
+}
+
+.front-headline {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0 0 0.6rem;
+  color: var(--md-default-fg-color);
+}
+
+@media screen and (max-width: 30em) {
+  .front-headline {
+    font-size: 1.5rem;
+  }
+}
+
+.front-lede {
+  font-size: 1.05rem;
+  max-width: 34rem;
+  margin: 0 auto 1.2rem;
+  color: var(--md-default-fg-color--light);
+}
+
+.front-buttons .md-button {
+  margin: 0.3rem 0.4rem;
+}
+
+.front-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 2rem;
+}
+
+.front-card {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.3rem;
+  padding: 0.9rem 1rem;
+  background: var(--md-code-bg-color);
+}
+
+.front-card p {
+  margin: 0.3rem 0;
+}
+
+.front-card-q {
+  font-weight: 700;
+  color: var(--md-primary-fg-color);
+}
+
+.front-figure {
+  text-align: center;
+  margin: 0 0 1.5rem;
+}
+
+/* the figure is drawn on white; a panel keeps it readable on a dark background */
+.front-figure img {
+  width: 100%;
+  max-width: 52rem;
+  background: #fff;
+  border-radius: 0.3rem;
+  padding: 0.4rem;
+}
+
+.front-facts {
+  text-align: center;
+}
+
+.front-nav {
+  text-align: center;
+  font-weight: 600;
+  margin-top: 1.5rem;
+}
