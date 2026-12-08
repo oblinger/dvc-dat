@@ -1,4 +1,4 @@
-:>> [DAT](DAT.md) → [cli](cli.md) 
+:>> _top → [cli](ha://pop/cli) 
 # Command Line
 The command line, `just run` and `x`: where it finds its config, and every subcommand.
 

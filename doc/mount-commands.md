@@ -1,4 +1,4 @@
-:>> [DAT](DAT.md) → [mount-commands](mount-commands.md) 
+:>> _top → [mount-commands](ha://pop/mount-commands) 
 # Mounts
 Mounts: how a dotted name resolves, and how to mount names that are not imports.
 

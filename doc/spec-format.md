@@ -1,4 +1,4 @@
-:>> [DAT](DAT.md) → [spec-format](spec-format.md) 
+:>> _top → [spec-format](ha://pop/spec-format) 
 # Spec File Format
 The `_spec_.yaml` and `_result_.yaml` file formats.
 

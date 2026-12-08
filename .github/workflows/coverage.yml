@@ -30,9 +30,14 @@ jobs:
       - uses: extractions/setup-just@v2
       - uses: ./.github/actions/ffmpeg   # Video
       - run: uv sync --locked --all-extras
+      # Deselected: `uv run --with` runs the suite on an overlay interpreter whose prefix is not the project's
+      # `.venv`, so the sandbox's interpreter roots leave `.venv`'s site-packages out and this test's library-data
+      # read is refused. The test workflow runs it.  Code a sandboxed body runs in its worker process is not
+      # measured here: `sandbox.py` and `worker.py` read lower than they are exercised.
       - name: pytest with coverage
         run: >-
           uv run --no-sync --with pytest-cov python -m pytest -q -n auto --dist loadgroup
+          --deselect "tests/ledger/test_sandbox.py::test_reads_confined_to_the_mounts_the_dats_and_the_work_folder"
           --cov=dvc_dat --cov-report=json:coverage.json --cov-report=term
       - name: per-module table
         if: always()

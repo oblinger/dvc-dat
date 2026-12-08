@@ -1,4 +1,4 @@
-:>> [DAT](DAT.md) → [concepts](concepts.md) 
+:>> _top → [concepts](ha://pop/concepts) 
 # Core Concepts
 The core ideas of dvc_dat: dats, specs, results and the namespace `ns`.
 The record in time — values found by their inputs, `L` and `rev.run` — is the
