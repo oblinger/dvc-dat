@@ -113,7 +113,7 @@ class Kept:
         p = self._entry_path(entry)
         try:
             return {"entry": entry, **json.loads(p.read_text())}
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):        # TypeError: JSON, but not an object
             raise KeyError(f"{entry}: no readable kept entry in {self.root} (purged?)") from None
 
     def listing(self) -> List[Dict[str, Any]]:
@@ -124,7 +124,7 @@ class Kept:
         for p in (sorted(folder.glob("*.json")) if folder.is_dir() else []):
             try:
                 out.append({"entry": p.stem, **json.loads(p.read_text())})
-            except (OSError, ValueError):
+            except (OSError, ValueError, TypeError):    # TypeError: JSON, but not an object
                 out.append({"entry": p.stem, "hash": "", "kind": "<unreadable>", "sealed_at": "", "parts": [],
                             "bytes": 0})
         return sorted(out, key=lambda e: (e.get("sealed_at") or "", e["entry"]))
