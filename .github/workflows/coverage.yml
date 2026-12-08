@@ -1,0 +1,59 @@
+name: coverage
+
+# On demand only: the suite's line coverage, per module.  The install is the test workflow's `postgres` job
+# (3.11, every extra, Postgres 16 for the `pg` cases), so every path the suite can reach is counted.
+# pytest-cov is supplied for this run alone (`uv run --with`); the lock is untouched.
+on:
+  workflow_dispatch:
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dvcdat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DVC_DAT_TEST_PG: postgresql://postgres:dvcdat@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+      - uses: extractions/setup-just@v2
+      - uses: ./.github/actions/ffmpeg   # Video
+      - run: uv sync --locked --all-extras
+      - name: pytest with coverage
+        run: >-
+          uv run --no-sync --with pytest-cov python -m pytest -q -n auto --dist loadgroup
+          --cov=dvc_dat --cov-report=json:coverage.json --cov-report=term
+      - name: per-module table
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          files = json.load(open("coverage.json"))["files"]
+          rows = []
+          for path, data in files.items():
+              s = data["summary"]
+              rows.append((s["missing_lines"], path, s["num_statements"], s["covered_lines"], s["percent_covered"]))
+          rows.sort(key=lambda r: (-r[0], r[1]))
+          total = json.load(open("coverage.json"))["totals"]
+          print("| module | statements | covered | uncovered | percent |")
+          print("| --- | ---: | ---: | ---: | ---: |")
+          for missing, path, stmts, covered, pct in rows:
+              print(f"| `{path}` | {stmts} | {covered} | {missing} | {pct:.1f} |")
+          print(f"| **total** | {total['num_statements']} | {total['covered_lines']} | {total['missing_lines']} | {total['percent_covered']:.1f} |")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage.json
