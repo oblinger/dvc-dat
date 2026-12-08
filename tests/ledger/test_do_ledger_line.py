@@ -92,6 +92,12 @@ def test_a_spec_with_neither_dat_nor_main_is_refused(project, capsys, tmp_path):
 def test_a_function_takes_keywords_not_spec_edits(project, capsys):
     code, _, err = x(project, "mnt.proj.work.double", "dat.title=T", capsys=capsys)
     assert code == 1 and "a dotted key, +, ++ or ~ edits a dat spec" in err
+    code, _, err = x(project, "mnt.proj.specs.maincall", "maincall.extra=1", capsys=capsys)
+    assert code == 1 and "edits a dat spec" in err
+
+
+def test_hydra_grammar_on_a_function_is_refused(project, capsys):
+    pytest.importorskip("hydra")                                # the base install refuses `+` itself
     code, _, err = x(project, "mnt.proj.specs.maincall", "+extra=1", capsys=capsys)
     assert code == 1 and "edits a dat spec" in err
 
@@ -116,5 +122,6 @@ def test_dry_run_of_a_dat_spec_prints_the_spec_it_would_run(project, capsys):
 
 
 def test_a_multirun_dry_run_prints_one_line_per_point(project, capsys):
+    pytest.importorskip("hydra")                                # a sweep is Hydra's grammar
     code, out, _ = x(project, "mnt.proj.work.double", "n=1,2,3", "-m", "--dry-run", capsys=capsys)
     assert code == 0 and out.splitlines() == [f"rev.run('mnt.proj.work.double', n={n})" for n in (1, 2, 3)]
