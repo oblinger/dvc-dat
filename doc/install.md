@@ -1,4 +1,4 @@
-:>> _top → [install](ha://pop/install) 
+:>> [DAT](DAT.md) → [install](install.md) 
 # Install, run and test
 Installing dvc_dat and its extras, running it from a shell, running its test suite, and the demo notebooks' sources.
 

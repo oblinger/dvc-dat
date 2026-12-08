@@ -1,4 +1,4 @@
-:>> _top → [about](ha://pop/about) 
+:>> [DAT](DAT.md) → [about](about.md) 
 # About
 Who built dvc_dat, its licence and version, and the versioning rule for its public contract.
 
