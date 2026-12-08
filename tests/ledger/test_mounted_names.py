@@ -157,8 +157,8 @@ def test_mount_outside_a_transaction_is_refused(L):
 def test_mount_refuses_a_malformed_row(L, kw, error, match):
     with pytest.raises(error, match=match):
         with L.transaction(by="t") as t:
-            at = kw.pop("at")
-            t.ns.mount(at, **kw)
+            rest = dict(kw)                         # the parameter is shared by every backend's case
+            t.ns.mount(rest.pop("at"), **rest)
     assert L.at().ns.mounts() == {}
 
 
