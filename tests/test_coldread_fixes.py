@@ -226,6 +226,23 @@ def test_load_dat_config_of_a_missing_file_is_refused(tmp_path):
             DatManager.load_dat_config(missing)
 
 
+# --- 11: a missing dependency whose name prefixes the module is not "no such module" ---------------
+def test_a_missing_dependency_named_like_a_prefix_is_raised(tmp_path, monkeypatch):
+    import sys
+
+    from dvc_dat import Namespace
+    from dvc_dat.core import _import_dotted
+
+    (tmp_path / "coldpkgvision").mkdir()
+    (tmp_path / "coldpkgvision" / "__init__.py").write_text("import coldpkg\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "coldpkgvision", raising=False)
+    for load in (Namespace._load_static, _import_dotted):
+        with pytest.raises(ModuleNotFoundError) as e:
+            load("coldpkgvision.models.f")
+        assert e.value.name == "coldpkg"
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)

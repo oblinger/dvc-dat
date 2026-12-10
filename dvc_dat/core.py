@@ -156,7 +156,8 @@ def _import_dotted(name: str) -> Any:
         try:
             obj = importlib.import_module(".".join(parts[:cut]))
         except ModuleNotFoundError as e:
-            if e.name and ".".join(parts[:cut]).startswith(e.name):
+            module_name = ".".join(parts[:cut])
+            if e.name and (module_name == e.name or module_name.startswith(e.name + ".")):
                 continue
             raise
         for attr in parts[cut:]:

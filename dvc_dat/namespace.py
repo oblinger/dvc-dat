@@ -253,7 +253,7 @@ class Namespace:
             try:
                 obj = import_module(module_name)
             except ModuleNotFoundError as e:
-                if e.name and module_name.startswith(e.name):
+                if e.name and (module_name == e.name or module_name.startswith(e.name + ".")):
                     continue  # this prefix does not exist; try a shorter one
                 raise
             for attr in parts[cut:]:
