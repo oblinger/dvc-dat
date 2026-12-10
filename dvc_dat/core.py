@@ -165,6 +165,15 @@ def _import_dotted(name: str) -> Any:
     raise ImportError(f"no importable module in {name!r}")
 
 
+def _elapsed(seconds: float) -> str:
+    """A duration as `HH:MM:SS.mmm`, the hours counting past 24."""
+    ms = int(seconds * 1000)
+    s, ms = divmod(ms, 1000)
+    m, s = divmod(s, 60)
+    h, m = divmod(m, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
+
+
 def _within(path: str, folder: str) -> bool:
     """True if `path` is `folder` or lies inside it."""
     return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
@@ -1450,10 +1459,7 @@ class DatManager:
             dat._running = False
             if (at := dat.__dict__.get("_at")) is not None:
                 dat.__dict__["_at"] = at._plain()   # the run is over: nothing records any more
-        time_ms = (time.time() - before) * 1000
-        exec_time = (time.strftime("%H:%M:%S", time.gmtime(time_ms // 1000))
-                     + ".{:03d}".format(int(time_ms % 1000)))
-        Dat.set(run.get_results(), DAT_RUN_TIME, exec_time)
+        Dat.set(run.get_results(), DAT_RUN_TIME, _elapsed(time.time() - before))
         _write_run(run)
         if dat._save_asked:
             dat._seal(manual=False)

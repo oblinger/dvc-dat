@@ -180,6 +180,21 @@ def test_cube_counts_a_nested_containers_dats_once(world):
     assert sorted(p["leaf"] for p in cube.points) == ["A/B/C", "A/D"]
 
 
+# --- 10: dat.run_time counts past a day -------------------------------------------------------------
+def test_run_time_of_a_run_longer_than_a_day(world, monkeypatch):
+    import time
+
+    clock = iter([1000.0, 1000.0 + 25 * 3600 + 5.25])
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: next(clock, None) or real())
+
+    def slow(dat):
+        dat.save()
+    world.ns.mount(at="slow_fn", value=slow)
+    dat = world.run({"dat": {"do": "slow_fn", "name": "slow"}}) or world.load("slow")
+    assert Dat.get(dat.run.get_results(), "dat.run_time") == "25:00:05.250"
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)
