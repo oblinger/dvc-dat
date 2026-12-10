@@ -449,8 +449,8 @@ def _ledger_of(config: Union[None, str, Path], *, namespace: bool = False) -> An
 
 
 RESERVED_RUN_KEYS = ("alias",)                # control options on a ledger run, never a key
-_RUN_OPTIONS = ("seal", "clean", "path", "kwargs")     # `Rev.run`'s own keywords: a ledger function gets its keys
-                                                       # whole through `kwargs=`, so they never bind these
+_RUN_OPTIONS = ("seal", "clean", "path")     # `Rev.run`'s own keywords: a ledger function gets its keys whole
+                                             # through `kwargs=`, so they never bind these; a dat's cannot be them
 
 
 def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags: set) -> int:

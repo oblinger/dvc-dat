@@ -149,6 +149,9 @@ def test_a_dat_run_functions_key_named_like_a_run_option_is_refused(project, cap
     (project / "fns" / "plain.py").write_text("def go(dat, clean=False):\n    dat.save()\n")
     code, _, err = x(project, "mnt.proj.plain.go", "clean=true", capsys=capsys)
     assert code == 1 and "cannot be named clean" in err and runs == []
+    code, _, err = x(project, "mnt.proj.plain.go", 'kwargs={"a":1}', capsys=capsys)
+    assert (code, err) == (0, "")                   # not one of rev.run's options: a key, as before
+    assert runs == [("mnt.proj.plain.go", {"seal": "get", "path": None, "kwargs": {"a": 1}})]
 
 
 def test_a_multirun_dry_run_prints_one_line_per_point(project, capsys):
