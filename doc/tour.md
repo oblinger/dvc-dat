@@ -1,5 +1,5 @@
 ---
-description: "dvc-dat in ten minutes: six design decisions and what each was chosen over, a run to repeat, and the evidence."
+description: "dvc-dat in ten minutes: five design decisions and what each was chosen over, a run to repeat, and the evidence."
 ---
 :>> [DAT](DAT.md) → [tour](tour.md) 
 # A tour of DVC-DAT
@@ -30,34 +30,19 @@ description: "dvc-dat in ten minutes: six design decisions and what each was cho
 - **Postgres/SQL** holds append-only functional data in graph-based triples format.
 - **Fits inside data and orchestration tools** such as DVC, MLflow, Airflow and Slurm: a dat is an ordinary file-folder and a `@dat.fn` an ordinary Python function, so those tools version, log and schedule them as they would anything else. One decorator; no server, no pipeline language.
 
-### 2. An append-only, Datomic-like functional database
+### 2. Data and computation, functionally fused
+
+Every stored value is the result of a function, and is kept with that function: its keys, every value it read, and the code it ran, identified by the bytes of each module loaded rather than by a commit id, so an uncommitted edit still counts. A dat carries its own recipe the same way. Provenance comes in layers (code, inputs, the data state they were read at), and each layer is recorded, not reconstructed. A function runs in a fresh worker that refuses any read the ledger could not record; that is provenance tracking, not a security boundary.
+
+### 3. An append-only, Datomic-like functional database
 
 Facts are appended, never overwritten, so every revision is a snapshot of the whole database, not just of the fact that changed: `ledger.at(3)` is the entire state as it stood at revision 3, and `ledger.at("2026-02-01")` as it stood on that date.
 
-That allows localized re-execution and analysis of arbitrary Python: change a handful of source lines, and only what depended on them runs again, against exactly the state it read before. For code analysis and automated research, that is up to a thousand times faster than rerunning from scratch.
+### 4. Localized re-execution
 
-### 3. A dat is its own recipe; arguments fork a spec
+Together, 2 and 3 make re-execution local. A call seen before is answered from the ledger if everything it recorded still holds: its modules re-hashed now, each input as it stood at the revision asked. Change a handful of source lines, and only what depended on them runs again, against exactly the state it read before. A cache keyed on arguments or file timestamps, as `make` does, would miss an edited module or a corrected input row and answer wrongly without a word. For code analysis and automated research, this is up to a thousand times faster than rerunning from scratch.
 
-- **Problem.** An output folder rarely says how it was made; the arguments live in a shell history or a tracking table.
-- **Choice.** `Dat.manager.run(template, epochs=200)` does not pass `epochs` to a function. It writes a new spec carrying `epochs: 200`, creates that dat, and runs it with no call-site arguments. The spec is the record. Running a recipe again makes a new dat; no run rewrites one.
-- **Rejected: arguments passed beside the folder**, with metadata in a database. Then the folder needs the database to say what it is. A self-describing folder can be copied, inspected and re-run with ordinary tools.
-- **Code.** `DatManager.run` in [`core.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/core.py); the rule in [Concepts](concepts.md#arguments-fork-a-spec-they-never-ride-beside-it).
-
-### 4. Provenance down to the bytes of each module loaded
-
-- **Problem.** A commit id does not say what code ran. The working tree may be dirty, and the caller may have imported other code first.
-- **Choice.** A mounted function runs in a fresh process forked for the one call. An import hook loads only mounted code from the repository. An audit hook keeps the record complete: a read outside the mounts and stored data, a write outside the output folder, network other than the ledger's database, or a new process would be a dependency the ledger cannot see, so it is refused. Each module loaded is recorded by sha256; that set is the code's identity, the commit only a description beside it. This is provenance tracking, not a security boundary: it exists so every result knows exactly what it depended on, and reproducibility follows from that.
-- **Rejected: recording the commit, in the caller's process.** The commit misses uncommitted edits; an in-process call can read whatever the caller left in memory. The cost: a fork per call, and a body that must start a subprocess runs unsandboxed.
-- **Code.** The worker and its guards: [`ledger/sandbox.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/sandbox.py). The code identity: [`ledger/code.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/code.py).
-
-### 5. A call seen before is answered from the ledger
-
-- **Problem.** Re-running a whole experiment to change one stage is slow, and a cache keyed on arguments goes stale when code or data change.
-- **Choice.** A result is stored with its function, keys, code identity and every value it read. A later call with the same function and keys hits only if each recorded item still holds at the revision asked: the modules re-hashed now, each input as it is at that revision. A change recomputes only what depended on it.
-- **Rejected: a cache keyed on arguments, or on file timestamps as `make` does.** Both are cheap. Neither sees an edited module or a corrected input row, so both can return a wrong answer silently.
-- **Code.** The lookup and the run: [`ledger/fn.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/fn.py). Each recorded item and when it holds: [`ledger/trace.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/trace.py).
-
-### 6. Rerun at the result's own commit, and report what happened
+### 5. Rerun at the result's own commit, and report what happened
 
 - **Problem.** A stored result does not show it can be made again. Its commit may be gone: a squash-merge with the branch deleted leaves it unreachable, and garbage collection removes it.
 - **Choice.** `pin(value)` tags the value's commit `dat/<commit12>` and pushes the tag before returning. `rerun(value)` checks that tag out, runs the function in a fresh interpreter over the revision the value read, and compares hashes. The outcome is `reproduced`, or a difference judged by the function's claim: under `@dat.fn(reproducible="exact")`, `differed-deterministic`, which `pin(value, rerun=True)` raises; with no claim, `differed-nondeterministic`, reported only.
