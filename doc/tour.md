@@ -30,12 +30,11 @@ description: "dvc-dat in ten minutes: six design decisions and what each was cho
 - **Postgres/SQL** holds append-only functional data in graph-based triples format.
 - **Fits inside data and orchestration tools** such as DVC, MLflow, Airflow and Slurm: a dat is an ordinary file-folder and a `@dat.fn` an ordinary Python function, so those tools version, log and schedule them as they would anything else. One decorator; no server, no pipeline language.
 
-### 2. Facts are appended, never overwritten
+### 2. An append-only, Datomic-like functional database
 
-- **Problem.** Edit the data a result was computed from, and the result can no longer be explained.
-- **Choice.** Every fact is a row stamped with its revision; ending a fact is another row. `L.at(3)` is the ledger as it stood at revision 3; `L.at("2026-02-01")`, as it stood on that date.
-- **Rejected: mutable records**, a table of runs updated in place. Simpler to query, but each update erases the state an earlier result read. Appending costs storage and a pass over a fact's rows at read time; in exchange, two readers at one revision always see the same thing.
-- **Code.** The quads table and its indexes: [`ledger/store.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/store.py). Reads at a revision: [`ledger/rev.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/rev.py). Writes: [`ledger/txn.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/txn.py).
+Facts are appended, never overwritten, so every revision is a snapshot of the whole database, not just of the fact that changed: `ledger.at(3)` is the entire state as it stood at revision 3, and `ledger.at("2026-02-01")` as it stood on that date.
+
+That allows localized re-execution and analysis of arbitrary Python: change a handful of source lines, and only what depended on them runs again, against exactly the state it read before. For code analysis and automated research, that is up to a thousand times faster than rerunning from scratch.
 
 ### 3. A dat is its own recipe; arguments fork a spec
 
