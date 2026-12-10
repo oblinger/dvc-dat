@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dvc_dat"
-description = "A ledger for Python work: each result is stored with the exact code and inputs that produced it."
+description = "Datomic for Python — a functional DB for ML experiment tracking."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
