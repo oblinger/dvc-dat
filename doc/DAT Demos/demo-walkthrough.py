@@ -23,7 +23,7 @@
 # - [Mount the catalog](#mount-the-catalog)
 # - [Run a template, then fork it](#run-a-template-then-fork-it)
 # - [Load a dat](#load-a-dat)
-# - [A variation: `merge_dicts`](#a-variation-merge_dicts)
+# - [A variation: merge_dicts](#a-variation-merge_dicts)
 # - [The command line](#the-command-line)
 # - [Clean up](#clean-up)
 
@@ -142,7 +142,7 @@ print((Path(d.get_path()) / "_spec_.yaml").read_text())
 print((Path(d.get_path()) / "_result_.yaml").read_text())
 
 # %% [markdown]
-# ## A variation: `merge_dicts`
+# ## A variation: merge_dicts
 #
 # A created dat's spec never changes. A variation is a new dat made from an edited
 # copy. The copy's `dat.name` is the folder the original landed in, so ask for
