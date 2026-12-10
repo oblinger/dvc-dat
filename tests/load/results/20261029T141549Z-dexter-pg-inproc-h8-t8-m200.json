@@ -11,7 +11,7 @@
   "postgres": "17.11 (Homebrew)"
  },
  "config": {
-  "ledger": "postgresql://postgres@localhost:5544/postgres?options=-csearch_path%3Dipb_8_8&art=/tmp/svp1468/pgartb-8-8",
+  "ledger": "postgresql://postgres@localhost:5544/postgres?options=-csearch_path%3Dipb_8_8&art=/tmp/load-inproc/pgartb-8-8",
   "handles": 8,
   "threads": 8,
   "transactions": 200,

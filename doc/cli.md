@@ -116,16 +116,16 @@ The first word that needs the grammar — a `+`, `++` or `~` prefix, or `-m`
 (under which a value with a top-level `,` or a sweep function is a sweep) —
 sends every override of the line through Hydra's parser, whose values are Hydra's (`'a b'` quoted,
 `[a,b]` a list, `{x:1}` a dict). Without the extra that word is refused by
-name: `'+horizon=3000' needs Hydra's override grammar; install
+name: `'+epochs=30' needs Hydra's override grammar; install
 dvc-dat[hydra]`. A JSON list or mapping (`[1,2]`, `{"a":1}`) keeps its commas
 inside, and without `-m` a comma is text (`modules=a,b`), as it always was. Each point is one spec and one dat; on a
 ledger each point is one `rev.run`, so a point computed before is a `hit`.
 
 ```bash
-x cfg.run.graded game=G1 +horizon=3000
+x cfg.train game=G1 +epochs=30
 # 4 dats: G1 and G4, each on two bases
-x cfg.run.graded -m game=G1,G4 \
-    dat.base=cfg.run.t455-b1,cfg.run.t455-b8
+x cfg.train -m game=G1,G4 \
+    dat.base=cfg.base_small,cfg.base_large
 ```
 
 Launcher and sweeper plugins (Submitit, Joblib, Optuna) are not used: the

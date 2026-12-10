@@ -61,9 +61,8 @@ uv run python -m pytest
 ```
 
 Set and unreachable, they fail rather than skip. An address on port 5433 (in the URL, a `port=` parameter, or
-`PGPORT` for a host that names none) stops the run before collection: on the development laptop 5433 is the Cloud
-SQL proxy to the production ledger. `DVC_DAT_TEST_PG_ALLOW_5433=1` lifts that for a disposable server that really is
-on 5433. CI's `postgres` job sets the variable to its Postgres 16 service. The rule lives in `tests/pg_server.py`.
+`PGPORT` for a host that names none) stops the run before collection, so the suite never drops databases behind a local
+proxy on that port. `DVC_DAT_TEST_PG_ALLOW_5433=1` lifts that for a disposable server that really is on 5433. CI's `postgres` job sets the variable to its Postgres 16 service. The rule lives in `tests/pg_server.py`.
 
 ## Demos
 

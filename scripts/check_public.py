@@ -20,11 +20,15 @@ PATTERNS = {
     "wiki link": re.compile(r"\[\[[A-Za-z@][^\]\[\n\"'`]*\]\]"),
     "private path": re.compile(r"~/ob\b|/Users/[A-Za-z]|-Users-[A-Za-z]|\bkmr\b|\bclaude-\d+/|\bgrove/|svgrove"),
     "person": re.compile(r"\b(?:Dan|Juan|Martin|Jason)\b|\bhuman:dan\b"),
-    "tracking id": re.compile(r"\bSVP(?![a-z])|\bDAT ?\d{3,4}\b|\b\d{3,4} [QAR]\d+\b|\bF\d{3,4}\b|\bT\d{3,4}\b"
-                              r"|\bTink\b|\b(?:DKS|DKT|ATT) ?\d+\b"
-                              r"|\brows? \d{3,4}\b|\bR0\d{3}\b|\b\d{4} decision \d|\bQ\d{1,2} \((?:[A-E]|i+)\)"),
+    # an id in lower case too (`t455`, `r0017`, `row-1468`), as a branch or a config name carries it
+    "tracking id": re.compile(r"\bSVP(?![a-z])|\bDAT ?\d{3,4}\b|\b\d{3,4} [QAR]\d+\b|\bF\d{3,4}\b|\b[Tt]\d{3,4}\b"
+                              r"|\bTink\b|\b(?:DKS|DKT|ATT) ?\d+\b|\bsvp[-_]?\d"
+                              r"|\brows?[- ]\d{3,4}\b|\b[Rr]0\d{3}\b|\b\d{4} decision \d|\bQ\d{1,2} \((?:[A-E]|i+)\)"),
     "private tool": re.compile(r"hook ?anchor|\brepo_sweep\b", re.IGNORECASE),
     "organization": re.compile(r"sv-pipe|sportsvisio|\bALG2\b|svisio|algorithms2", re.IGNORECASE),
+    # the employer's buckets, storage accounts, cloud projects and machines named by role
+    "internal resource": re.compile(r"sv-ai-data|stsvai|ai-worker-launcher|\bdo-svp|\b(?:dev|prod)_job\d\d\b"
+                                    r"|\bCloud SQL proxy to the production\b", re.IGNORECASE),
 }
 
 NOQA = re.compile(r"noqa:[\s\w,]*")

@@ -55,7 +55,7 @@ dvc_dat_just_path = files("dvc_dat") / "dvc_dat.just"
 Path("justfile").write_text(
     f"import '{dvc_dat_just_path}'  # run, mounts, the ledger verbs\n"
     "import? '.dat/targets.just'  # the declared commands\n")
-user_name = os.environ.get("USER", "dan")
+user_name = os.environ.get("USER", "demo")
 
 # demo repo
 
