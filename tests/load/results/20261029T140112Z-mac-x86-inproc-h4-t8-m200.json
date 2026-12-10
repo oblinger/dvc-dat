@@ -1,7 +1,7 @@
 {
- "date": "20261029T135954Z",
+ "date": "20261029T140112Z",
  "machine": {
-  "host": "dexter.local",
+  "host": "mac-x86",
   "platform": "macOS-26.6.2-x86_64-i386-64bit",
   "machine": "x86_64",
   "cpus": 12,
@@ -10,8 +10,8 @@
   "store": "sqlite"
  },
  "config": {
-  "ledger": "/private/tmp/load-inproc/sq-1-8-10",
-  "handles": 1,
+  "ledger": "/private/tmp/load-inproc/sq-4-8-10",
+  "handles": 4,
   "threads": 8,
   "transactions": 200,
   "write_share": 0.5,
@@ -21,13 +21,13 @@
   "seed": 0,
   "k": 4
  },
- "wall_s": 59.304,
+ "wall_s": 58.126,
  "hung": [],
  "transactions_committed": 851,
  "top": 852,
- "tx_per_s": 14.35,
+ "tx_per_s": 14.64,
  "reads": 809,
- "reads_per_s": 13.64,
+ "reads_per_s": 13.92,
  "flips": 60,
  "flip_lock_timeouts": 0,
  "counts": {
@@ -41,17 +41,17 @@
  "latency": {
   "write": {
    "n": 791,
-   "p50_ms": 6.768,
-   "p90_ms": 9.896,
-   "p99_ms": 59.681,
-   "max_ms": 457.976
+   "p50_ms": 6.457,
+   "p90_ms": 10.355,
+   "p99_ms": 60.725,
+   "max_ms": 150.427
   },
   "read": {
    "n": 809,
-   "p50_ms": 529.018,
-   "p90_ms": 1031.29,
-   "p99_ms": 1176.165,
-   "max_ms": 1228.367
+   "p50_ms": 538.266,
+   "p90_ms": 931.305,
+   "p99_ms": 1081.736,
+   "max_ms": 1122.31
   }
  },
  "errors": [],
@@ -64,7 +64,7 @@
    "committed": 791,
    "reads": 809,
    "flips": 60,
-   "revisions_read": 439
+   "revisions_read": 442
   }
  }
 }

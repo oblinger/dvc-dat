@@ -1,7 +1,7 @@
 {
  "date": "20261019T070055Z",
  "machine": {
-  "host": "dexter.local",
+  "host": "mac-x86",
   "platform": "macOS-26.6.2-x86_64-i386-64bit",
   "machine": "x86_64",
   "cpus": 12,

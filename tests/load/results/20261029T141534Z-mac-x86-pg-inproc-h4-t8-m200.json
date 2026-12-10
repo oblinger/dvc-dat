@@ -1,16 +1,17 @@
 {
- "date": "20261029T140112Z",
+ "date": "20261029T141534Z",
  "machine": {
-  "host": "dexter.local",
+  "host": "mac-x86",
   "platform": "macOS-26.6.2-x86_64-i386-64bit",
   "machine": "x86_64",
   "cpus": 12,
   "python": "3.12.14",
   "sqlite": "3.53.1",
-  "store": "sqlite"
+  "store": "pg",
+  "postgres": "17.11 (Homebrew)"
  },
  "config": {
-  "ledger": "/private/tmp/load-inproc/sq-4-8-10",
+  "ledger": "postgresql://postgres@localhost:5544/postgres?options=-csearch_path%3Dipb_4_8&art=/tmp/load-inproc/pgartb-4-8",
   "handles": 4,
   "threads": 8,
   "transactions": 200,
@@ -21,13 +22,13 @@
   "seed": 0,
   "k": 4
  },
- "wall_s": 58.126,
+ "wall_s": 10.252,
  "hung": [],
  "transactions_committed": 851,
  "top": 852,
- "tx_per_s": 14.64,
+ "tx_per_s": 83.01,
  "reads": 809,
- "reads_per_s": 13.92,
+ "reads_per_s": 78.91,
  "flips": 60,
  "flip_lock_timeouts": 0,
  "counts": {
@@ -41,17 +42,17 @@
  "latency": {
   "write": {
    "n": 791,
-   "p50_ms": 6.457,
-   "p90_ms": 10.355,
-   "p99_ms": 60.725,
-   "max_ms": 150.427
+   "p50_ms": 78.494,
+   "p90_ms": 126.705,
+   "p99_ms": 163.683,
+   "max_ms": 184.501
   },
   "read": {
    "n": 809,
-   "p50_ms": 538.266,
-   "p90_ms": 931.305,
-   "p99_ms": 1081.736,
-   "max_ms": 1122.31
+   "p50_ms": 11.857,
+   "p90_ms": 26.245,
+   "p99_ms": 40.279,
+   "max_ms": 43.131
   }
  },
  "errors": [],
@@ -64,7 +65,7 @@
    "committed": 791,
    "reads": 809,
    "flips": 60,
-   "revisions_read": 442
+   "revisions_read": 516
   }
  }
 }

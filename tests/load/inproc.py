@@ -37,7 +37,6 @@ import argparse
 import datetime as _dt
 import hashlib
 import json
-import platform
 import random
 import threading
 import time
@@ -46,7 +45,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from tests.load.harness import LOAD_DIR, is_dsn, lat, machine, make_schema, pin_env
+from tests.load.harness import LOAD_DIR, host_name, is_dsn, lat, machine, make_schema, pin_env
 
 K = 4
 CARDS = ("many", "one")
@@ -336,7 +335,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         "errors": rec["errors"][:20], "invariants": inv,
     }
     store = "-pg" if is_dsn(path) else ""
-    out = results / (f"{stamp}-{platform.node().split('.')[0]}{store}-inproc-h{args.handles}-t{args.threads}"
+    out = results / (f"{stamp}-{host_name()}{store}-inproc-h{args.handles}-t{args.threads}"
                      f"-m{args.transactions}.json")
     out.write_text(json.dumps(res, indent=1))
     res["file"] = str(out)
