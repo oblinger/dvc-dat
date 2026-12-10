@@ -1,7 +1,7 @@
 {
  "date": "20261024T060901Z",
  "machine": {
-  "host": "Merlin",
+  "host": "mac-arm",
   "platform": "macOS-26.6.2-arm64-arm-64bit",
   "machine": "arm64",
   "cpus": 12,

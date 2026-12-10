@@ -12,7 +12,7 @@ memo hit's dependencies holding at the rev it hit, every alias at its last
 re-point, the fold identical from fresh handles and fresh processes,
 art bytes present) are checked after the run.
 
-Dexter (macOS 26.6, x86_64, 12 CPUs, Python 3.12.14, SQLite 3.53.1),
+A desktop Mac, `mac-x86` in the records (macOS 26.6, x86_64, 12 CPUs, Python 3.12.14, SQLite 3.53.1),
 2026-10-19, M = 2000 operations per process, 200 eval keys x 3 salts.
 Transactions are committed revisions (eval seals included); latency
 is per operation (all kinds), and for writes alone.
@@ -37,7 +37,7 @@ is per operation (all kinds), and for writes alone.
 - Results: `tests/load/results/*.json`, one line each in
   `summary.txt`.
 
-Postgres, same machine and parameters: Dexter, PostgreSQL 17.11
+Postgres, same machine and parameters: `mac-x86`, PostgreSQL 17.11
 (Homebrew, native, default config: `shared_buffers` 128MB,
 `synchronous_commit` on, `fsync` on, `max_connections` 100) on
 localhost, 2026-10-19.
@@ -69,7 +69,7 @@ Fresh schema per row (`--ledger
 
 Cloud SQL, 2026-10-24: a `ledger` instance, PostgreSQL
 17.11 on db-f1-micro (shared vCPU, 0.6 GB), us-central1, reached from
-a laptop in California (Merlin, macOS 26.6.2, arm64, 12 CPUs, Python
+a laptop in California (`mac-arm`, macOS 26.6.2, arm64, 12 CPUs, Python
 3.12.0) through `cloud-sql-proxy` 2.26.3 on localhost; round trip 42 ms
 (`SELECT 1` p50, 30 samples; ping 40.6 ms).
 M = 100 operations per process (not 2000: at ~1.3 s an operation, the
@@ -83,7 +83,7 @@ salts, fresh schema per row.
 | 8 | 10 s | 200.8 | 542 | 2.70 | 3.99 | 2077.0 | 3469.9 | 2285.1 | 3220.8 | 48 / 178 | 0 | none |
 
 - Latency-bound from a remote client: an operation is ~30 round trips
-  (1.33 s / 42 ms), so 1 process does 0.57 tx/s (Dexter local: 45).
+  (1.33 s / 42 ms), so 1 process does 0.57 tx/s (`mac-x86` local: 45).
   Throughput scales with processes to 4 (2.07 tx/s, p50 unchanged) and
   flattens at 8, where p50 grows to 2.1 s.
 - No invariant failure, LockTimeout or worker error at any row.
@@ -95,15 +95,21 @@ salts, fresh schema per row.
 port 5433 refused: see the README's Testing section; it makes and drops
 its own schema): 4 processes x 2000 operations, 200 keys. It fails on
 any invariant failure, worker error or timeout, and when tx/s falls
-below half the 4-process value recorded on the machine running it:
+below half the 4-process value recorded on the machine running it.
+The machine is named by `DAT_LOAD_HOST`, else the hostname's first
+label; the same name goes into each record's file name and `host`
+field, and keys the floors (`FLOORS` in `test_threshold.py`):
 
-| Host | Store | Recorded tx/s (4 processes) | Floor tx/s |
+| Machine | Store | Recorded tx/s (4 processes) | Floor tx/s |
 | --- | --- | --- | --- |
-| dexter | SQLite | 287 | 143 |
-| dexter | Postgres | 127 | 63 |
+| mac-x86 | SQLite | 287 | 143 |
+| mac-x86 | Postgres | 127 | 63 |
 
-On a host with no recorded floor only the invariants are checked. A
-floor, not a target: it catches a regression of 2x, not drift.
+On a machine with no recorded floor only the invariants are checked.
+To give a machine a floor, run the harness there with `DAT_LOAD_HOST`
+set to a name of your choosing and add half its 4-process tx/s under
+that name. A floor, not a target: it catches a regression of 2x, not
+drift.
 
 **In one process**: `tests/load/inproc.py`, `uv run python -m
 tests.load.inproc --handles N --threads M --transactions T --ledger <fresh folder or
@@ -124,7 +130,7 @@ log's; every observed cardinality and type equal to the last flip at or below
 the read's revision; after a flip at R every other handle's next `at()` is
 `>= R` and answers the new value; a declared index is listed by every handle.
 
-Dexter (same machine as above; Python 3.12.14, SQLite 3.53.1, PostgreSQL 17.11
+`mac-x86` (same machine as above; Python 3.12.14, SQLite 3.53.1, PostgreSQL 17.11
 Homebrew, fresh `initdb`, default config, localhost:5544), 2026-10-29,
 T = 200 operations per thread, 60 flips (20 of each kind).
 

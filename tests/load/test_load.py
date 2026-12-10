@@ -10,6 +10,17 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_the_machine_is_named_by_dat_load_host_else_the_hostname(monkeypatch):
+    import platform
+
+    from tests.load.harness import host_name, machine
+
+    monkeypatch.setenv("DAT_LOAD_HOST", "mac-x86")
+    assert host_name() == "mac-x86" and machine()["host"] == "mac-x86"
+    monkeypatch.delenv("DAT_LOAD_HOST")
+    assert host_name() == platform.node().split(".")[0]
+
+
 @pytest.mark.load
 @pytest.mark.parametrize("processes", [1, 4])
 def test_load_invariants(tmp_path, processes):

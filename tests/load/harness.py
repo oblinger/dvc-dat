@@ -422,10 +422,16 @@ def lat(xs: List[float]) -> Dict[str, Any]:
             "max_ms": round(max(xs) * 1000, 3) if xs else None}
 
 
+def host_name() -> str:
+    """The machine's name in a record's file name, its ``host`` field and the floor's key: ``$DAT_LOAD_HOST``,
+    else the hostname's first label."""
+    return os.environ.get("DAT_LOAD_HOST") or platform.node().split(".")[0]
+
+
 def machine(ledger: Any = None) -> Dict[str, Any]:
     import sqlite3
 
-    m = {"host": platform.node(), "platform": platform.platform(), "machine": platform.machine(),
+    m = {"host": host_name(), "platform": platform.platform(), "machine": platform.machine(),
          "cpus": os.cpu_count(), "python": platform.python_version(), "sqlite": sqlite3.sqlite_version}
     if is_dsn(ledger):
         from dvc_dat.ledger import Ledger
@@ -512,7 +518,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         "ops": ops, "errors": errors, "invariants": inv,
     }
     store = "-pg" if is_dsn(path) else ""
-    out = results / f"{stamp}-{platform.node().split('.')[0]}{store}-p{args.processes}-m{args.transactions}.json"
+    out = results / f"{stamp}-{host_name()}{store}-p{args.processes}-m{args.transactions}.json"
     out.write_text(json.dumps(res, indent=1))
     for f in workdir.iterdir():
         f.unlink()
