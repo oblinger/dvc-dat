@@ -113,6 +113,59 @@ def test_overwrite_never_deletes_an_artifact(world, tmp_path, data_folder_made):
     assert Path(world.load(urn)).read_bytes() == b"the best weights"
 
 
+# --- 14, 15: to_excel trims columns, keeps summary labels, never runs a shell ---------------------
+def _written(monkeypatch):
+    """Every `(frame, index)` `DataFrame.to_excel` is handed (nothing is written to the sheet)."""
+    import pandas as pd
+    got = []
+    monkeypatch.setattr(pd.DataFrame, "to_excel", lambda self, writer, **kw: got.append((self.copy(), kw["index"])))
+    return got
+
+
+def test_to_excel_trims_columns_without_sheets(tmp_path, monkeypatch):
+    pd = pytest.importorskip("pandas")
+    from dvc_dat.dat_tools import to_excel
+
+    got = _written(monkeypatch)
+    df = pd.DataFrame({"a": [1, 2], "b": [3, 4], "c": ["x", "y"]})
+    to_excel(df, title="t", folder=str(tmp_path), columns=["a", "c"], verbose=False)
+    assert [list(frame.columns) for frame, _index in got] == [["a", "c"]]
+
+
+def test_to_excel_summary_rows_keep_their_labels(tmp_path, monkeypatch):
+    pd = pytest.importorskip("pandas")
+    from dvc_dat.dat_tools import to_excel
+
+    got = _written(monkeypatch)
+    to_excel(pd.DataFrame({"a": [1, 3]}), title="t", folder=str(tmp_path), average=True, verbose=False)
+    [(frame, index)] = got
+    assert "Average" in list(frame.index) and index is True
+
+
+def test_to_excel_show_runs_no_shell(tmp_path, monkeypatch):
+    import os
+    import subprocess
+
+    pd = pytest.importorskip("pandas")
+    from dvc_dat.dat_tools import to_excel
+
+    shell, opened = [], []
+    monkeypatch.setattr(os, "system", lambda cmd: shell.append(cmd) or 0)
+    monkeypatch.setattr(subprocess, "Popen", lambda args, *a, **k: opened.append(args))
+    title = 'x" $(touch pwned) "'
+    to_excel(pd.DataFrame({"a": [1]}), title=title, folder=str(tmp_path), show=True, verbose=False)
+    assert shell == [] and opened == [["open", str(tmp_path / f"{title}.xlsx")]]
+
+
+def test_to_excel_docs_of_one_column_name_files_by_value(tmp_path):
+    pd = pytest.importorskip("pandas")
+    from dvc_dat.dat_tools import to_excel
+
+    df = pd.DataFrame({"store": ["north", "south"], "a": [1, 2]})
+    to_excel(df, title="t", folder=str(tmp_path), docs="store", verbose=False)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["t north.xlsx", "t south.xlsx"]
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)
