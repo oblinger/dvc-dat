@@ -1,7 +1,7 @@
 ---
 description: "dvc-dat in ten minutes: five design decisions and what each was chosen over, a run to repeat, and the evidence."
 ---
-:>> 
+:>> [DAT](DAT.md) → [tour](tour.md) 
 # A tour of DVC-DAT
 Every result remembers the exact code and inputs that made it, and can be rebuilt to check.
 
@@ -17,9 +17,7 @@ Or read on: ten minutes, five design decisions and what each was chosen over.
 
 ## The problem
 
-A pipeline produces a number, and weeks later someone asks where it came from. Answering needs the exact code, the exact inputs, and the state of the data then.
-
-dvc-dat records all three for every result, and can rebuild a result and say whether the bytes came out the same.
+Python execution and data that are persistent, with fine-grained provenance: every result kept, and every result knowing exactly what made it. Each half has its own answer: the dat for persistence, the ledger for provenance.
 
 **Where it sits.** It is not an alternative to DVC or MLflow. It is a layer for the Python side of the work: a handle on code and data that loads and runs them on demand and records what each result depended on. A dat is an ordinary folder, so DVC can version it and MLflow can log it beside everything else.
 
@@ -31,9 +29,9 @@ The ledger is a folder on disk, or a Postgres database a team shares. No server,
 
 [![The dat, the ledger, and where they meet](DAT%20Architecture.svg)](DAT%20Architecture.md) 
 
-**The ledger** is an append-only database of facts, on Datomic's model. Each fact is a row (subject, predicate, object) written at a revision. A write adds rows under a new revision; nothing is updated or deleted. Every read names one revision, which never changes.
+**The dat: persistence.** A dat is a Python object, such as a trained model or a dataset, attached to a folder tree of its logs and other data. It is persisted transparently and available wherever the project's byte store lives, on any cloud the project plugs in.
 
-**The dat** is a Python object backed by a folder. The folder holds `_spec_.yaml`, the complete recipe that made it, the files the run wrote, and `_result_.yaml`, what the run returned. The recipe takes no arguments from outside.
+**The ledger: provenance.** The ledger is an append-only database of Python objects, on Datomic's model, that also records detailed provenance: the code, inputs and data state behind every result. That allows careful comparisons across related Python executions, down to one stage on one example.
 
 **Two entry points.** `Dat.manager.run` is the dat layer on its own: it forks a spec into a new folder and runs it. `@dat.fn` is the ledger's: a function whose every call is recorded and remembered. They meet when a `@dat.fn` function builds a dat.
 
