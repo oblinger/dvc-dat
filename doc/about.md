@@ -8,7 +8,7 @@ dvc-dat is a ledger for Python work: each result is stored with the exact code a
 - **Version** — 3.2.0 (2026-11-16), the third major; tested on every push, versioned by semver; installed from
   GitHub, not yet on PyPI.
 
-Developed by Dan Oblinger.
+Developed by [Dan Oblinger](https://oblinger.github.io/).
 
 ## Version numbers
 

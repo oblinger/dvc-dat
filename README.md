@@ -11,6 +11,9 @@ dvc-dat is a ledger for Python work. Run a function through it and the result is
 inputs that produced it. Later you can ask where any number came from, rebuild it, or read the whole record as it
 stood last month.
 
+dvc-dat does not use or require [DVC](https://dvc.org). Its first versions stored dat folders with DVC's command
+line, and the name stayed.
+
 - **ledger** — an append-only database of facts: every write is a new revision, and nothing is overwritten.
 - **dat** — a folder that is its own recipe: its spec, the files a run wrote, and its result.
 

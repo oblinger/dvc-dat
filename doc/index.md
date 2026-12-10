@@ -57,6 +57,7 @@ A folder on your disk, or Postgres for a team.<br>
 No service to run, no pipeline language to learn.</p>
 <p><strong>Good for</strong> experiments, evaluations and data pipelines where a number has to be traced and rebuilt.<br>
 <strong>It is not</strong> a dashboard and not a job scheduler.</p>
+<p>dvc-dat does not use or require <a href="https://dvc.org">DVC</a>. Its first versions stored dat folders with DVC's command line, and the name stayed.</p>
 </div>
 
 <p class="front-nav">
