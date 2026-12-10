@@ -248,6 +248,8 @@ def test_load_dat_config_of_a_missing_file_is_refused(tmp_path):
     for missing in (tmp_path / "prod.datconfig.yaml", tmp_path / "nowhere" / "x.yaml"):
         with pytest.raises(FileNotFoundError):
             DatManager.load_dat_config(missing)
+    new = tmp_path / "newproj"                  # a folder not made yet: the world found from it, as before
+    assert DatManager.load_dat_config(new)._dat_folders == [str(tmp_path.resolve() / "default_world")]
 
 
 # --- 11: a missing dependency whose name prefixes the module is not "no such module" ---------------
