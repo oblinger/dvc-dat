@@ -161,7 +161,13 @@ x model-G1.yaml alias=model/prod             # names the result
 ```
 
 `alias=NAME` is the run's `path=`: it names the result, and a `Dat`'s
-folder is built there. On a dat spec the overrides edit the spec. A target
+folder is built there. Every other `KEY=VALUE` is the function's key, passed
+whole (`kwargs=`), so a key named `seal`, `clean` or `path` reaches the
+function and never sets the run's option of that name; the line has no
+way to ask for `clean=True`. A dat's run function named directly takes its
+keys as `rev.run` keywords, so a key named `seal`, `clean` or `path` is
+refused there (exit 1): put it in a spec's `dat.kwargs`. On a dat spec the
+overrides edit the spec. A target
 that is not a ledger function, and a positional argument, are refused.
 It runs in the active ledger, as `Ledger()` opens it: `DAT_LEDGER` (a
 name registered on root, or a location), else the file's `default:`.
