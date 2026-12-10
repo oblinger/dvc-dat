@@ -57,6 +57,8 @@ print(L.at().rerun(model).outcome)                # reproduced
 
 ## Install
 
+dvc-dat is not on PyPI yet; install it from GitHub:
+
 ```bash
 pip install "git+https://github.com/oblinger/dvc-dat"
 ```

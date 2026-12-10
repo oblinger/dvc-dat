@@ -8,8 +8,6 @@ hide:
 <div class="front-hero">
 <p class="front-headline">Every result remembers how it was made.</p>
 <p class="front-lede">A ledger for Python work: each result is stored with the exact code and inputs that produced it.</p>
-<p class="front-terms"><strong>ledger</strong>: an append-only database of facts; every write is a new revision, and nothing is overwritten.<br>
-<strong>dat</strong>: a folder that is its own recipe: its spec, the files a run wrote, and its result.</p>
 <p class="front-buttons">
 <a class="md-button md-button--primary" href="DAT%20Demos/demo-rerunning/">See it work</a>
 <a class="md-button" href="https://github.com/oblinger/dvc-dat">Read the code</a>
@@ -31,25 +29,32 @@ hide:
 </div>
 </div>
 
+<p class="front-terms"><strong>ledger</strong>: an append-only database of facts; every write is a new revision, and nothing is overwritten.<br>
+<strong>dat</strong>: a folder that is its own recipe: its spec, the files a run wrote, and its result.</p>
+
 ```python
 from dvc_dat.ledger import Ledger
+
 L = Ledger("experiments", create=True)
 with L.transaction(by="human:me") as t:
     t.ns.mount("mnt.exp", root="exp", repo="my-experiments")
-model = L.at().run("mnt.exp.train.fit", lr=1e-3)
-L.at().pin(model); print(L.at().rerun(model).outcome)  # reproduced
+
+model = L.at().run("mnt.exp.train.fit", lr=1e-3)  # runs, sealed
+again = L.at().run("mnt.exp.train.fit", lr=1e-3)  # remembered
+
+L.at().pin(model)
+print(L.at().rerun(model).outcome)                # reproduced
 ```
 
-`my-experiments` is your own git repository and `fit` a function in its `exp/train.py`; the
-[Rerunning](DAT%20Demos/demo-rerunning.ipynb) notebook runs these steps end to end. Install:
+An illustration: `my-experiments` stands for your own git repository, with a remote, whose package `exp` is
+importable and has a `__version__`, and whose `exp/train.py` holds a function `fit(rev, *, lr: float) -> dict`
+marked `@dat.fn`. The [Rerunning](DAT%20Demos/demo-rerunning.ipynb) notebook runs the same steps end to end.
+
+Install from GitHub (dvc-dat is not on PyPI yet):
 
 ```bash
 pip install "git+https://github.com/oblinger/dvc-dat"
 ```
-
-<div class="front-figure">
-<a href="DAT%20Architecture/"><img src="DAT%20Architecture.svg" alt="DAT Architecture: the dat, the ledger, and where they meet"></a>
-</div>
 
 <div class="front-facts">
 <p>Plain Python functions in a git repository, each marked with one decorator.<br>
