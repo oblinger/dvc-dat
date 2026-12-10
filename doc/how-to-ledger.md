@@ -96,7 +96,7 @@ pushed: 2 blobs
 revision: 2
 ```
 
-The subject is a hash of the value's bytes, preds and dependencies, so the same content sealed again is the same subject. Once sealed, a value never changes: its preds are read-only and a later `add` on one of them is refused (`Exists`).
+The subject is a hash of the value's bytes, preds and dependencies, so the same content sealed again is the same subject. The hashes you see differ from the ones printed here: a seal records the machine's platform among its dependencies. Once sealed, a value never changes: its preds are read-only and a later `add` on one of them is refused (`Exists`).
 
 ## 3. Read values by name and by predicate
 `L.at()` is a frozen view of the ledger at its newest revision. `load` takes a name or a subject; `values` returns every value whose preds match, and `value` exactly one:
