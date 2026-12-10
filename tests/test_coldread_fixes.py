@@ -216,6 +216,16 @@ def test_deleting_a_dat_drops_the_keys_of_the_dats_inside_it(world):
         world.load(h)
 
 
+# --- 7: a config path that does not exist is an error ------------------------------------------------
+def test_load_dat_config_of_a_missing_file_is_refused(tmp_path):
+    from dvc_dat import DatManager
+
+    (tmp_path / ".datconfig.yaml").write_text("dat_folders: default_world\n")
+    for missing in (tmp_path / "prod.datconfig.yaml", tmp_path / "nowhere" / "x.yaml"):
+        with pytest.raises(FileNotFoundError):
+            DatManager.load_dat_config(missing)
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)

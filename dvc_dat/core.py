@@ -560,7 +560,8 @@ class DatManager:
                         ns: Optional["Namespace"] = None) -> "DatManager":
         """A new manager from the `.datconfig.yaml` found walking up from `start`.
 
-        Default the working directory; a file path names the config file itself. Precedence, lowest to highest: the
+        Default the working directory; a file path names the config file itself; a path that does not exist is
+        `FileNotFoundError`. Precedence, lowest to highest: the
         file, then `DAT_FOLDERS` (one folder, not split) / `DAT_ART_FOLDER` in the environment; there is no override
         file, and one beside the config is `ValueError`, as is a removed key (`ledger:`, `ledgers:`) naming
         what replaces it. Relative folders resolve against the file's folder, which goes first on `sys.path`; with no file
@@ -578,6 +579,8 @@ class DatManager:
         other unknown key is still an error. See [Configuration][configuration].
         """
         start = Path(start) if start is not None else Path.cwd()
+        if not start.exists():                  # a mistyped path never loads some other config, or none
+            raise FileNotFoundError(f"load_dat_config: no config file or folder at {str(start)!r}")
         name = DAT_CONFIG_FILE
         if start.is_file():
             start, name = start.parent, start.name
