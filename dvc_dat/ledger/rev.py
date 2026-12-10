@@ -919,10 +919,11 @@ class Rev:
 
 
 def default_by() -> str:
-    """The ``db/by`` of a one-shot write through the head (``L.at().pin(v)``): ``human:<user>``."""
+    """The ``db/by`` of a one-shot write through the head (``L.at().pin(v)``) and of the just verbs:
+    ``human:$USER``, ``human:unknown`` when ``USER`` is unset or empty."""
     import os
 
-    return f"human:{os.environ.get('USER', 'user')}"
+    return f"human:{os.environ.get('USER') or 'unknown'}"
 
 
 def _one_shot(name: str) -> Any:

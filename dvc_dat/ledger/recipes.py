@@ -21,9 +21,9 @@ from pathlib import Path
 
 from dvc_dat.do import arg_value
 from dvc_dat.ledger import Ledger, LedgerError, bump, bump_source
-from dvc_dat.ledger.rev import TIME_PREDICATES
+from dvc_dat.ledger.rev import TIME_PREDICATES, default_by
 
-BY = f"human:{os.environ.get('USER', 'dan')}"
+BY = default_by()
 
 
 def checkout() -> Path:
