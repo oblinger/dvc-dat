@@ -1,0 +1,71 @@
+"""Bugs from a cold read of the library: each test fails on the code before its fix."""
+from pathlib import Path
+
+import pytest
+
+from dvc_dat import Dat
+
+
+@pytest.fixture
+def world(tmp_path):
+    from dvc_dat import DatManager, Namespace
+
+    saved = Dat.manager
+    data = tmp_path / "data"
+    data.mkdir()
+    m = DatManager(dat_folders=[str(data)], art_folder=str(tmp_path / "art"), ns=Namespace())
+    Dat.manager = m
+    yield m
+    Dat.manager = saved
+
+
+def _stored(tmp_path):
+    """An art store holding a two-file dat; ``(store, files)``."""
+    from dvc_dat.ledger.store import ArtStore, file_sha
+
+    store = ArtStore(tmp_path / "art")
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "_spec_.yaml").write_text("dat: {kind: dvc_dat.core.Dat}\n")
+    (src / "out.txt").write_text("sealed bytes\n")
+    files = {}
+    for f in src.iterdir():
+        h = file_sha(f)
+        store.put_path(f, h)
+        files[f.name] = h
+    return store, files
+
+
+# --- 1: an absolute name never replaces a folder the store did not place --------------------------
+def test_materialise_at_an_absolute_path_keeps_a_users_folder(tmp_path):
+    store, files = _stored(tmp_path)
+    mine = tmp_path / "my_project"
+    (mine / "notes").mkdir(parents=True)
+    (mine / "notes" / "thesis.txt").write_text("months of work\n")
+    with pytest.raises(FileExistsError):
+        Dat._materialise("ab" * 32, files, store, str(mine))
+    assert (mine / "notes" / "thesis.txt").read_text() == "months of work\n"
+
+
+def test_materialise_at_an_absolute_path_replaces_its_own_earlier_folder(tmp_path):
+    store, files = _stored(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise("ab" * 32, files, store, str(dest))
+    (dest / "out.txt").write_text("edited\n")
+    Dat._materialise("ab" * 32, files, store, str(dest))
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert sorted(p.name for p in Dat._materialise("ab" * 32, files, store, str(empty)).iterdir()) == \
+        ["_spec_.yaml", "out.txt"]
+
+
+# --- 4: the hash-named folder is checked again on every load -----------------------------------
+def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
+    store, files = _stored(tmp_path)
+    dest = Dat._materialise("cd" * 32, files, store)
+    (dest / "out.txt").write_text("EDITED after the load\n")
+    (dest / "extra.txt").write_text("stray\n")
+    again = Dat._materialise("cd" * 32, files, store)
+    assert sorted(p.name for p in again.iterdir()) == ["_spec_.yaml", "out.txt"]
+    assert (again / "out.txt").read_text() == "sealed bytes\n"

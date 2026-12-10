@@ -2266,17 +2266,24 @@ class Dat(Value, metaclass=_DatMeta):
         """The folder of the manifest `files` (hash `h`), under `<store root>/dats/` (the data folder): at
         `<name>` when a name is given (an absolute path: there), else at the hash's first 16 hex. Files are
         placed by `store.get_to` (clones where the filesystem can, never links); a named folder holding other
-        content is replaced by a new folder, never edited in place, a subdat placed inside it kept."""
+        content, or a hash-named one changed since this store placed it, is replaced by a new folder, never edited
+        in place, a subdat placed inside it kept. An absolute name never replaces a folder this store did not place:
+        one holding anything is `FileExistsError`."""
         from .ledger.sandbox import unguarded     # the store's own write, also inside a sandboxed body
 
-        if name is not None and os.path.isabs(name):
+        absolute = name is not None and os.path.isabs(name)
+        if absolute:
             dest = Path(name)
         elif name is not None:
             dest = store.dats / Path(*Path(check_name(name)).parts)
         else:
             dest = store.dats / h[:16]
         with unguarded():
-            if name is not None and dest.exists() and not _holds(dest, files, store):
+            # a hash-named folder without a stamp is still being placed (here or by another process): filled in below
+            if dest.exists() and (name is not None or store.stamps(dest)) and not _holds(dest, files, store):
+                if absolute and not store.stamps(dest) and not (dest.is_dir() and not any(dest.iterdir())):
+                    raise FileExistsError(f"{dest}: holds content this store did not place; not replaced by the "
+                                          f"dat {h[:16]}")
                 old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
                 subdats = list(subdat_dirs(dest))
                 dest.rename(old)
