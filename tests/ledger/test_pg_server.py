@@ -2,7 +2,7 @@
 unset skips; port 5433 refused unless ``DVC_DAT_TEST_PG_ALLOW_5433=1``.
 
 No test here connects to anything: every refused address is on ``refused.invalid``, a name that never
-resolves, so even a broken guard could not reach the proxy on this laptop's 5433.
+resolves, so even a broken guard could not reach a proxy on a local 5433.
 """
 
 import os

@@ -40,7 +40,7 @@ is per operation (all kinds), and for writes alone.
 Postgres, same machine and parameters: Dexter, PostgreSQL 17.11
 (Homebrew, native, default config: `shared_buffers` 128MB,
 `synchronous_commit` on, `fsync` on, `max_connections` 100) on
-localhost, 2026-10-19, dvc-dat branch `r0017-pg-load` at 2f74f52.
+localhost, 2026-10-19.
 Fresh schema per row (`--ledger
 'postgresql://postgres@localhost:5544/postgres?options=-csearch_path%3D<schema>&art=<folder>'`).
 `lock=` bounds the `FOR UPDATE` wait (`lock_timeout`) and the body.
@@ -71,7 +71,7 @@ Cloud SQL, 2026-10-24: a `ledger` instance, PostgreSQL
 17.11 on db-f1-micro (shared vCPU, 0.6 GB), us-central1, reached from
 a laptop in California (Merlin, macOS 26.6.2, arm64, 12 CPUs, Python
 3.12.0) through `cloud-sql-proxy` 2.26.3 on localhost; round trip 42 ms
-(`SELECT 1` p50, 30 samples; ping 40.6 ms). dvc-dat main at d37a71d.
+(`SELECT 1` p50, 30 samples; ping 40.6 ms).
 M = 100 operations per process (not 2000: at ~1.3 s an operation, the
 2000-operation rows would take ~45 min per process), 200 eval keys x 3
 salts, fresh schema per row.
@@ -125,8 +125,8 @@ the read's revision; after a flip at R every other handle's next `at()` is
 `>= R` and answers the new value; a declared index is listed by every handle.
 
 Dexter (same machine as above; Python 3.12.14, SQLite 3.53.1, PostgreSQL 17.11
-Homebrew, fresh `initdb`, default config, localhost:5544), 2026-10-29, dvc-dat
-branch `row-1468`, T = 200 operations per thread, 60 flips (20 of each kind).
+Homebrew, fresh `initdb`, default config, localhost:5544), 2026-10-29,
+T = 200 operations per thread, 60 flips (20 of each kind).
 
 | Store | Handles | Threads | `lock=` | Wall s | Transactions | tx/s | reads/s | write p50 ms | write p99 ms | read p50 ms | read p99 ms | LockTimeout (writes / flips) | Invariant failures |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -5,8 +5,8 @@ cases make and drop databases and schemas on that server, so it must be a dispos
 docker ``postgres`` container, CI's service). A server that is set and does not answer fails,
 so CI's ``postgres`` job never skips green.
 
-Port 5433 is refused unless ``DVC_DAT_TEST_PG_ALLOW_5433=1`` is also set: on the development
-laptop 5433 is where the Cloud SQL proxy to the production ledger database listens.
+Port 5433 is refused unless ``DVC_DAT_TEST_PG_ALLOW_5433=1`` is also set: 5433 is where a local
+proxy to a real ledger database may listen, and the suite must never drop databases there.
 The port counted is every one the address names (each host of a multi-host URL, a ``port=``
 query parameter), and ``PGPORT`` or 5432 for a host that names none, as libpq resolves it.
 ``tests/conftest.py`` checks this before collection, so a refused address stops the run whole.
@@ -52,8 +52,8 @@ def redact(url: str) -> str:
 def refusal(url: str) -> "str | None":
     """Why ``url`` may not be used, or None."""
     if GUARDED_PORT in ports(url) and os.environ.get(ALLOW_5433) != "1":
-        return (f"{ENV}={redact(url)} names port {GUARDED_PORT}, where this laptop's Cloud SQL proxy to the "
-                f"production ledger listens; the Postgres tests create and drop databases there. Use another "
+        return (f"{ENV}={redact(url)} names port {GUARDED_PORT}, where a local proxy to a real "
+                f"ledger database may listen; the Postgres tests create and drop databases there. Use another "
                 f"port, or set {ALLOW_5433}=1 if this server is disposable.")
     return None
 

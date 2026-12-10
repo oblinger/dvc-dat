@@ -341,7 +341,7 @@ class TestValidateSpec:
             Strict.load(name)
 
     def test_an_unquoted_reference_in_yaml_is_named_as_the_error(self):
-        spec = yaml.safe_load("dat:\n  name: {svp.CONFIG}\n")
+        spec = yaml.safe_load("dat:\n  name: {app.CONFIG}\n")
         assert isinstance(spec["dat"]["name"], dict), "YAML read it as a flow mapping"
         with pytest.raises(TypeError, match="quoted"):
             Dat.create(spec=spec)

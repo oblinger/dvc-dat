@@ -240,7 +240,7 @@ A user row whose object is large is stored in the art store, not in the triples,
 | `(db, db/max-fact, <n>)` | no limit (the art store's and the codec's own are the only ceiling) | An object over `n` bytes is refused at commit, `FactTooLarge` naming its size, the limit and the ledger; nothing written. |
 
 ```python
-with L.transaction(by="dan") as t:
+with L.transaction(by="human:me") as t:
     # spill only over 256 KB
     t.add("db", "db/spill-threshold", "262144")
     # a small-facts ledger: never spills
@@ -269,7 +269,7 @@ A ledger carries two URIs, and the scheme of each picks its backend from a regis
 from dvc_dat.ledger import register_values
 # Bucket: your Values (has, pull, push)
 register_values("gs", lambda uri: Bucket(uri))
-with L.transaction(by="dan") as t:
+with L.transaction(by="human:me") as t:
     t.add("db", "db/values", "gs://data/ledgers/games")
 ```
 

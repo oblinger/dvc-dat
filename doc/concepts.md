@@ -70,14 +70,14 @@ create, they are preds the dat carries, sealed onto its value on a ledger:
 
 ```yaml
 dat:
-  name: fp/${dat.kwargs.pipe}/${dat.kwargs.card}/${dat.kwargs.game}${dat.kwargs.posture}
-  kwargs: {posture: ""}
+  name: eval/${dat.kwargs.model}/${dat.kwargs.card}/${dat.kwargs.game}${dat.kwargs.suffix}
+  kwargs: {suffix: ""}
   preds: {card: "${dat.kwargs.card}", game: "${dat.kwargs.game}"}
 ```
 
-`Dat.create(spec, pipe="1-3-5", card="h100", game="G1")` makes
-`fp/1-3-5/h100/G1`, with `dat.kwargs` those three and `posture: ""`, and the
-preds `card: h100`, `game: G1`; `posture="-hl"` on the call makes `fp/1-3-5/h100/G1-hl`.
+`Dat.create(spec, model="v2", card="h100", game="G1")` makes
+`eval/v2/h100/G1`, with `dat.kwargs` those three and `suffix: ""`, and the
+preds `card: h100`, `game: G1`; `suffix="-short"` on the call makes `eval/v2/h100/G1-short`.
 
 ## The seal
 

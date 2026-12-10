@@ -79,7 +79,7 @@ class TestLoadDatConfig:
     def test_unknown_config_key_is_an_error(self, tmp_path):
         """2.0: an unrecognized key in a config file is named, not silently ignored."""
         path = Path(tmp_path, DAT_CONFIG_FILE)
-        path.write_text("dat_folders: data/\nremote_prefix: sv-ai-data/\n")
+        path.write_text("dat_folders: data/\nremote_prefix: team-data/\n")
         with pytest.raises(ValueError) as caught:
             DatManager.load_dat_config(tmp_path)
         message = str(caught.value)

@@ -10,7 +10,7 @@
   "store": "sqlite"
  },
  "config": {
-  "ledger": "/private/tmp/svp1468/sq-1-8-10",
+  "ledger": "/private/tmp/load-inproc/sq-1-8-10",
   "handles": 1,
   "threads": 8,
   "transactions": 200,
