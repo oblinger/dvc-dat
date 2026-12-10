@@ -1,9 +1,15 @@
 ---
-description: "dvc-dat in ten minutes: five design decisions and what each was chosen over, a run to repeat, and the evidence."
+description: "dvc-dat in ten minutes: six design decisions and what each was chosen over, a run to repeat, and the evidence."
 ---
 :>> [DAT](DAT.md) → [tour](tour.md) 
 # A tour of DVC-DAT
-Every result remembers the exact code and inputs that made it, and can be rebuilt to check.
+**The problem:** Python execution and data that are persistent, with fine-grained provenance.
+
+**The dat** is a Python object, such as a trained model or a dataset, attached to a folder tree of its logs and other data. It is persisted transparently and available wherever the project's byte store lives, on any cloud the project plugs in.
+
+**The ledger** is an append-only database of Python objects, on Datomic's model, that also records detailed provenance: the code, inputs and data state behind every result. That allows careful comparisons across related Python executions.
+
+**Where it sits.** Not an alternative to DVC or MLflow: a layer for the Python side of the work. A dat is an ordinary folder, so DVC can version it and MLflow can log it.
 
 | Go straight to | |
 | --- | --- |
@@ -13,25 +19,9 @@ Every result remembers the exact code and inputs that made it, and can be rebuil
 | **Whole API** | [API walkthrough](DAT%20Demos/api-walkthrough.ipynb), one notebook |
 | **Install** | [Install, run and test](install.md) |
 
-Or read on: ten minutes, five design decisions and what each was chosen over.
+**What it is not.** Not a dashboard, a job scheduler, a workflow engine or a hosted service. Functions stay ordinary Python in a git repository, marked with one decorator, `@dat.fn`. No server, no pipeline language.
 
-## The problem
-
-Python execution and data that are persistent, with fine-grained provenance: every result kept, and every result knowing exactly what made it. Each half has its own answer: the dat for persistence, the ledger for provenance.
-
-**Where it sits.** It is not an alternative to DVC or MLflow. It is a layer for the Python side of the work: a handle on code and data that loads and runs them on demand and records what each result depended on. A dat is an ordinary folder, so DVC can version it and MLflow can log it beside everything else.
-
-**What it is not.** Not a dashboard, a job scheduler, a workflow engine or a hosted service.
-Functions stay ordinary Python in a git repository, marked with one decorator, `@dat.fn`.
-The ledger is a folder on disk, or a Postgres database a team shares. No server, no pipeline language.
-
-## Two concepts
-
-[![The dat, the ledger, and where they meet](DAT%20Architecture.svg)](DAT%20Architecture.md) 
-
-**The dat: persistence.** A dat is a Python object, such as a trained model or a dataset, attached to a folder tree of its logs and other data. It is persisted transparently and available wherever the project's byte store lives, on any cloud the project plugs in.
-
-**The ledger: provenance.** The ledger is an append-only database of Python objects, on Datomic's model, that also records detailed provenance: the code, inputs and data state behind every result. That allows careful comparisons across related Python executions, down to one stage on one example.
+## How it fits together
 
 **Two entry points.** `Dat.manager.run` is the dat layer on its own: it forks a spec into a new folder and runs it. `@dat.fn` is the ledger's: a function whose every call is recorded and remembered. They meet when a `@dat.fn` function builds a dat.
 
@@ -44,37 +34,47 @@ The ledger is a folder on disk, or a Postgres database a team shares. No server,
 5. The files go to a store addressed by hash, and the ledger stores the dat as a value whose bytes are its manifest, `{relpath: sha256}`.
 6. Later, `pin` keeps the commit alive and `rerun` rebuilds the result and compares.
 
-## Five design decisions
+## Six design decisions
 
-### 1. Facts are appended, never overwritten
+### 1. Fuse open-source tools into one Python-native framework
+
+- **Problem.** Persistence and provenance each need storage, versioning and a database, and wiring those by hand for every project is where provenance gets lost.
+- **Choice.** Fuse existing open-source tools behind one Python API:
+  - **Git commits** pin the exact code a computation ran.
+  - **Cloud buckets and local file trees** back the artifacts, for transparent persistence.
+  - **An append-only, SQL-based triple store** (SQLite, or Postgres for a team) keeps data and configuration with their provenance.
+- **Rejected: a new service with its own storage and pipeline language.** More control, but every team would have to adopt and run it; building on tools teams already use keeps the cost of entry to one decorator.
+- **Code.** Storage backends by URI scheme: [`ledger/backends.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/backends.py). The triple store: [`ledger/store.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/store.py). Commits: [`ledger/pin.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/pin.py).
+
+### 2. Facts are appended, never overwritten
 
 - **Problem.** Edit the data a result was computed from, and the result can no longer be explained.
 - **Choice.** Every fact is a row stamped with its revision; ending a fact is another row. `L.at(3)` is the ledger as it stood at revision 3; `L.at("2026-02-01")`, as it stood on that date.
 - **Rejected: mutable records**, a table of runs updated in place. Simpler to query, but each update erases the state an earlier result read. Appending costs storage and a pass over a fact's rows at read time; in exchange, two readers at one revision always see the same thing.
 - **Code.** The quads table and its indexes: [`ledger/store.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/store.py). Reads at a revision: [`ledger/rev.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/rev.py). Writes: [`ledger/txn.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/txn.py).
 
-### 2. A dat is its own recipe; arguments fork a spec
+### 3. A dat is its own recipe; arguments fork a spec
 
 - **Problem.** An output folder rarely says how it was made; the arguments live in a shell history or a tracking table.
 - **Choice.** `Dat.manager.run(template, epochs=200)` does not pass `epochs` to a function. It writes a new spec carrying `epochs: 200`, creates that dat, and runs it with no call-site arguments. The spec is the record. Running a recipe again makes a new dat; no run rewrites one.
 - **Rejected: arguments passed beside the folder**, with metadata in a database. Then the folder needs the database to say what it is. A self-describing folder can be copied, inspected and re-run with ordinary tools.
 - **Code.** `DatManager.run` in [`core.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/core.py); the rule in [Concepts](concepts.md#arguments-fork-a-spec-they-never-ride-beside-it).
 
-### 3. Provenance down to the bytes of each module loaded
+### 4. Provenance down to the bytes of each module loaded
 
 - **Problem.** A commit id does not say what code ran. The working tree may be dirty, and the caller may have imported other code first.
 - **Choice.** A mounted function runs in a fresh process forked for the one call. An import hook loads only mounted code from the repository. An audit hook keeps the record complete: a read outside the mounts and stored data, a write outside the output folder, network other than the ledger's database, or a new process would be a dependency the ledger cannot see, so it is refused. Each module loaded is recorded by sha256; that set is the code's identity, the commit only a description beside it. This is provenance tracking, not a security boundary: it exists so every result knows exactly what it depended on, and reproducibility follows from that.
 - **Rejected: recording the commit, in the caller's process.** The commit misses uncommitted edits; an in-process call can read whatever the caller left in memory. The cost: a fork per call, and a body that must start a subprocess runs unsandboxed.
 - **Code.** The worker and its guards: [`ledger/sandbox.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/sandbox.py). The code identity: [`ledger/code.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/code.py).
 
-### 4. A call seen before is answered from the ledger
+### 5. A call seen before is answered from the ledger
 
 - **Problem.** Re-running a whole experiment to change one stage is slow, and a cache keyed on arguments goes stale when code or data change.
 - **Choice.** A result is stored with its function, keys, code identity and every value it read. A later call with the same function and keys hits only if each recorded item still holds at the revision asked: the modules re-hashed now, each input as it is at that revision. A change recomputes only what depended on it.
 - **Rejected: a cache keyed on arguments, or on file timestamps as `make` does.** Both are cheap. Neither sees an edited module or a corrected input row, so both can return a wrong answer silently.
 - **Code.** The lookup and the run: [`ledger/fn.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/fn.py). Each recorded item and when it holds: [`ledger/trace.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/trace.py).
 
-### 5. Rerun at the result's own commit, and report what happened
+### 6. Rerun at the result's own commit, and report what happened
 
 - **Problem.** A stored result does not show it can be made again. Its commit may be gone: a squash-merge with the branch deleted leaves it unreachable, and garbage collection removes it.
 - **Choice.** `pin(value)` tags the value's commit `dat/<commit12>` and pushes the tag before returning. `rerun(value)` checks that tag out, runs the function in a fresh interpreter over the revision the value read, and compares hashes. The outcome is `reproduced`, or a difference judged by the function's claim: under `@dat.fn(reproducible="exact")`, `differed-deterministic`, which `pin(value, rerun=True)` raises; with no claim, `differed-nondeterministic`, reported only.
