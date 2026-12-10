@@ -3,48 +3,35 @@ description: "dvc-dat in ten minutes: six design decisions and what each was cho
 ---
 :>> [DAT](DAT.md) → [tour](tour.md) 
 # A tour of DVC-DAT
-**The problem:** Python execution and data that are persistent, with fine-grained provenance.
 
-**The dat** is a Python object, such as a trained model or a dataset, attached to a folder tree of its logs and other data. It is persisted transparently and available wherever the project's byte store lives, on any cloud the project plugs in.
+| Go straight to       |                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| **The Code**         | [github.com/oblinger/dvc-dat](https://github.com/oblinger/dvc-dat)                  |
+| **The Architecture** | [The dat, the ledger, and where they meet](DAT%20Architecture.md)                   |
+| **See it run**       | [Rerunning](DAT%20Demos/demo-rerunning.ipynb), the notebook this tour walks through |
+| **Whole API**        | [API walkthrough](DAT%20Demos/api-walkthrough.ipynb), as one notebook               |
+| **Install it**       | [Install, run and test](install.md)                                                 |
 
-**The ledger** is an append-only database of Python objects, on Datomic's model, that also records detailed provenance: the code, inputs and data state behind every result. That allows careful comparisons across related Python executions.
+## **The problem**
+### Python execution/data that persisted with fine-grained provenance.
 
-**Where it sits.** Not an alternative to DVC or MLflow: a layer for the Python side of the work. A dat is an ordinary folder, so DVC can version it and MLflow can log it.
+## **The solution**
 
-| Go straight to | |
-| --- | --- |
-| **Code** | [github.com/oblinger/dvc-dat](https://github.com/oblinger/dvc-dat) |
-| **Architecture** | [The dat, the ledger, and where they meet](DAT%20Architecture.md) |
-| **See it run** | [Rerunning](DAT%20Demos/demo-rerunning.ipynb), the notebook this tour walks through |
-| **Whole API** | [API walkthrough](DAT%20Demos/api-walkthrough.ipynb), one notebook |
-| **Install** | [Install, run and test](install.md) |
+**Dat** encapsulates any Python object, such as a trained model or a dataset, plus any attached folder tree of its logs and other data. It is persisted transparently and available wherever the project's byte store lives, on any cloud the project plugs in.
+
+**Ledger** is an append-only database of Python objects, on Datomic's model, that also records detailed provenance: the code, inputs and data state behind every result. That allows careful comparisons across related Python executions.
+
+## Design decisions
+
+### 1. Layer open-source tools
+
+- **Git** pins each computation to the exact code it ran.
+- **Cloud buckets** give transparent artifact persistence, across clouds.
+- **A SQLite or Postgres triple store** holds append-only functional data.
+- **It layers inside data and orchestration tools** such as DVC, MLflow, Airflow and Slurm: a dat is an ordinary folder and a `@dat.fn` an ordinary Python function, so those tools version, log and schedule them as they would anything else.
+
 
 **What it is not.** Not a dashboard, a job scheduler, a workflow engine or a hosted service. Functions stay ordinary Python in a git repository, marked with one decorator, `@dat.fn`. No server, no pipeline language.
-
-## How it fits together
-
-**Two entry points.** `Dat.manager.run` is the dat layer on its own: it forks a spec into a new folder and runs it. `@dat.fn` is the ledger's: a function whose every call is recorded and remembered. They meet when a `@dat.fn` function builds a dat.
-
-**One call, end to end:**
-
-1. A `@dat.fn` function is called with its keys.
-2. The ledger looks the call up. If every module and input it recorded still holds at the revision asked, the stored result comes back and nothing runs.
-3. Otherwise a fresh worker process runs it, loading only mounted code and recording every read.
-4. A function that builds a dat is handed a fresh folder; it writes its files there and returns `Dat(path)`.
-5. The files go to a store addressed by hash, and the ledger stores the dat as a value whose bytes are its manifest, `{relpath: sha256}`.
-6. Later, `pin` keeps the commit alive and `rerun` rebuilds the result and compares.
-
-## Six design decisions
-
-### 1. Fuse open-source tools into one Python-native framework
-
-- **Problem.** Persistence and provenance each need storage, versioning and a database, and wiring those by hand for every project is where provenance gets lost.
-- **Choice.** Fuse existing open-source tools behind one Python API:
-  - **Git commits** pin the exact code a computation ran.
-  - **Cloud buckets and local file trees** back the artifacts, for transparent persistence.
-  - **An append-only, SQL-based triple store** (SQLite, or Postgres for a team) keeps data and configuration with their provenance.
-- **Rejected: a new service with its own storage and pipeline language.** More control, but every team would have to adopt and run it; building on tools teams already use keeps the cost of entry to one decorator.
-- **Code.** Storage backends by URI scheme: [`ledger/backends.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/backends.py). The triple store: [`ledger/store.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/store.py). Commits: [`ledger/pin.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/pin.py).
 
 ### 2. Facts are appended, never overwritten
 
@@ -80,6 +67,15 @@ description: "dvc-dat in ten minutes: six design decisions and what each was cho
 - **Choice.** `pin(value)` tags the value's commit `dat/<commit12>` and pushes the tag before returning. `rerun(value)` checks that tag out, runs the function in a fresh interpreter over the revision the value read, and compares hashes. The outcome is `reproduced`, or a difference judged by the function's claim: under `@dat.fn(reproducible="exact")`, `differed-deterministic`, which `pin(value, rerun=True)` raises; with no claim, `differed-nondeterministic`, reported only.
 - **Rejected: rerunning at the current checkout.** That asks whether today's code agrees, and lets present code hide a change. The rerun uses only what the value names: its commit and its revision.
 - **Code.** [`ledger/pin.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/pin.py); the claim in [`ledger/claim.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/claim.py).
+
+## One call, end to end
+
+1. A `@dat.fn` function is called with its keys.
+2. The ledger looks the call up. If every module and input it recorded still holds at the revision asked, the stored result comes back and nothing runs.
+3. Otherwise a fresh worker process runs it, loading only mounted code and recording every read.
+4. A function that builds a dat is handed a fresh folder; it writes its files there and returns `Dat(path)`.
+5. The files go to a store addressed by hash, and the ledger stores the dat as a value whose bytes are its manifest, `{relpath: sha256}`.
+6. Later, `pin` keeps the commit alive and `rerun` rebuilds the result and compares.
 
 ## A walkthrough: rerun and reproduced
 
