@@ -60,6 +60,42 @@ def test_materialise_at_an_absolute_path_replaces_its_own_earlier_folder(tmp_pat
         ["_spec_.yaml", "out.txt"]
 
 
+# --- 2: create claims its folder; a creator that loses the race never shares it ------------------
+def _race(monkeypatch, path):
+    """`os.path.exists(path)` reads False once: another creator makes the folder right after the test."""
+    import os
+    real, fooled = os.path.exists, []
+
+    def exists(p):
+        if os.fspath(p) == str(path) and not fooled:
+            fooled.append(p)
+            return False
+        return real(p)
+    monkeypatch.setattr(os.path, "exists", exists)
+
+
+def test_create_that_loses_the_race_is_refused(world, monkeypatch, tmp_path):
+    world.create({"dat": {"name": "r"}, "v": 1})
+    _race(monkeypatch, tmp_path / "data" / "r")
+    with pytest.raises(FileExistsError):
+        world.create({"dat": {"name": "r"}, "v": 2})
+    assert "v: 1" in (tmp_path / "data" / "r" / "_spec_.yaml").read_text()
+
+
+def test_increment_that_loses_the_race_counts_on(world, monkeypatch, tmp_path):
+    first = world.create({"dat": {"name": "r", "target_exists": "increment"}, "v": 1})
+    _race(monkeypatch, first.get_path())
+    second = world.create({"dat": {"name": "r", "target_exists": "increment"}, "v": 2})
+    assert second.get_path() != first.get_path()
+    assert "v: 1" in Path(first.get_path(), "_spec_.yaml").read_text()
+
+
+def test_failed_create_leaves_no_claimed_folder(world, tmp_path):
+    with pytest.raises(TypeError):
+        world.create({"dat": {"name": "bad"}, "v": object()})
+    assert not (tmp_path / "data" / "bad").exists()
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)

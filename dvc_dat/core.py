@@ -689,7 +689,16 @@ class DatManager:
                                                            target_exists=target_exists, wipe=False)
         if skip_execution:
             return self.load(expanded_path), True
+        try:
+            return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False
+        except BaseException:
+            if os.path.isdir(expanded_path) and not os.listdir(expanded_path):
+                os.rmdir(expanded_path)         # the folder `_place` claimed, left empty by a create that failed
+            raise
 
+    def _made(self, own: Optional[str], template: str, target_exists: str, names: "Template",
+              count: int, dat_class: Type["Dat"], expanded_path: str) -> "Dat":
+        """`_create`'s second half: the dat's spec written into the folder `_place` settled on."""
         path = self._resolve_path(expanded_path)
         spec = names.tree(count)
         spec.pop(_NAME_KEY)
@@ -709,7 +718,7 @@ class DatManager:
                 f"Dat.create: the spec is not data once resolved ({e.args[0]}); a "
                 "`${...}` reference in a spec must resolve to something YAML can hold"
             ) from None
-        if target_exists == "overwrite" and os.path.exists(path):
+        if target_exists == "overwrite" and os.path.isdir(path) and os.listdir(path):   # not the folder just claimed
             self._refuse_delete_on_a_ledger("Dat.create with target_exists: overwrite would delete "
                                             f"{self._get_path_name(path)!r}")
             # wiped only now the new spec is in hand: a create that fails keeps the old dat
@@ -720,7 +729,7 @@ class DatManager:
         os.makedirs(path, exist_ok=True)
         logger.info("Creating Dat %s under path: <%s>", dat_class, path)
         Path(path, SPEC_YAML).write_text(text)
-        return self._load(path, dat_class=dat_class), False
+        return self._load(path, dat_class=dat_class)
 
     def _spec_of(self, spec: Union[Dict, str, None]) -> Dict:
         """A private copy of `spec` (a dict, or a dotted name loaded through `ns`),
@@ -1520,8 +1529,10 @@ class DatManager:
         when it has none. `skip_execution` is True only for `target_exists: use` on an existing folder; `overwrite`
         deletes the folder (`wipe=False`: leaves it for the caller to remove, `create` once its spec is made); a
         `${unique:}` in the template, or `increment`, counts up until no folder is there, and `count` is where it
-        stopped, so the spec resolves at the very same count. A manager may override it (a project's own
-        increment) and call it back with a fixed name: `super()._place(name, lambda _: name, ...)`."""
+        stopped, so the spec resolves at the very same count. A free folder is claimed here, made by an exclusive
+        `mkdir`, so two creators at once never settle on one folder: the one that loses the claim settles again. A
+        manager may override it (a project's own increment) and call it back with a fixed name:
+        `super()._place(name, lambda _: name, ...)`."""
         counts = target_exists == "increment" or has_unique(path_spec)
         count = 1
         while True:
@@ -1530,6 +1541,12 @@ class DatManager:
                 raise TypeError(f"dat.name {path_spec!r} resolved to {expanded!r}, not a path")
             expanded_path = os.path.join(self._dat_folders[0], expanded)
             if not os.path.exists(expanded_path):
+                leaf = expanded_path.rstrip(os.sep) or expanded_path
+                os.makedirs(os.path.dirname(leaf), exist_ok=True)
+                try:
+                    os.mkdir(leaf)
+                except FileExistsError:
+                    continue                    # made by another creator a moment ago: settled again
                 return expanded_path, False, count
             elif target_exists == "use":
                 return expanded_path, True, count
