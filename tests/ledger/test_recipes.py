@@ -282,3 +282,24 @@ def test_why_of_a_name_nothing_holds_is_a_refusal(world, capsys):
 def test_reduced_from_is_none_for_a_value_no_reduce_made(world):
     s = seal(world, Plain(b"1"))
     assert recipes.reduced_from(world.at(), s) is None
+
+
+# -- the writer: `human:$USER`, else a placeholder naming no one ---------------------------------------------------
+
+
+@pytest.mark.parametrize("user, by", [("ann", "human:ann"), (None, "human:unknown"), ("", "human:unknown")])
+def test_the_verbs_write_as_the_user_else_as_unknown(user, by, monkeypatch):
+    import importlib
+
+    from dvc_dat.ledger.rev import default_by
+
+    if user is None:
+        monkeypatch.delenv("USER", raising=False)
+    else:
+        monkeypatch.setenv("USER", user)
+    assert default_by() == by
+    try:
+        assert importlib.reload(recipes).BY == by
+    finally:
+        monkeypatch.undo()
+        importlib.reload(recipes)
