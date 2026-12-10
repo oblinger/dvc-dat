@@ -1584,6 +1584,17 @@ class DatManager:
         if not any(f and _within(real, os.path.realpath(f)) for f in (*self._dat_folders, self._art_folder)):
             raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, outside the dat "
                              "folders and the art folder; refusing to delete it")
+        if self._art_folder and _within(real, self._art_folder):    # an artifact is held once, never overwritten
+            up = real
+            while _within(up, self._art_folder):
+                if os.path.exists(os.path.join(up, ART_FILE)):
+                    raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, inside the "
+                                     f"artifact {up!r}; refusing to delete it")
+                up = os.path.dirname(up)
+            for _root, _dirs, files in os.walk(real):
+                if ART_FILE in files:
+                    raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, which holds "
+                                     f"the artifact {_root!r}; refusing to delete it")
 
     def _resolve_path(self, name: Union[str, Path]) -> str:
         name = str(name)

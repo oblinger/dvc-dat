@@ -96,6 +96,23 @@ def test_failed_create_leaves_no_claimed_folder(world, tmp_path):
     assert not (tmp_path / "data" / "bad").exists()
 
 
+# --- 5: overwrite never deletes an artifact -----------------------------------------------------
+@pytest.mark.parametrize("data_folder_made", [True, False])
+def test_overwrite_never_deletes_an_artifact(world, tmp_path, data_folder_made):
+    import shutil
+
+    src = tmp_path / "best.bin"
+    src.write_bytes(b"the best weights")
+    urn = world.save_artifact(src, name="models/best")
+    if not data_folder_made:
+        shutil.rmtree(tmp_path / "data")
+    for name in ("../art/models/best", "../art/models", str(tmp_path / "art" / "models" / "best")):
+        with pytest.raises(ValueError, match="artifact"):
+            world.create({"dat": {"name": name, "target_exists": "overwrite"}})
+    assert sorted(p.name for p in (tmp_path / "art" / "models" / "best").iterdir()) == ["_art_.yaml", "best.bin"]
+    assert Path(world.load(urn)).read_bytes() == b"the best weights"
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)
