@@ -919,7 +919,7 @@ print("files:", sorted(os.listdir(again_dat.get_path())))
 # earlier mount went with the old world. A ledger-mounted name starts
 # `mnt.`, so the spec's `base:` and `do:` become `mnt.timestables...`.
 #
-# #### Setup
+# #### Setup: the root ledger
 
 # %%
 L = Ledger(create=True)              # the root ledger under data/, and default: root in .datconfig.yaml

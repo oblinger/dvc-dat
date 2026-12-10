@@ -64,7 +64,7 @@ L = Ledger(scratch_ledger_path, create=True)   # made, then opened
 L = Ledger(scratch_ledger_path)                # reopened by path
 
 # %% [markdown]
-# ### A project's `.datconfig.yaml`
+# ### A project's .datconfig.yaml
 #
 # In real code a project names its ledger once and every script in
 # it says `Ledger()` with no argument. `Ledger(create=True)` with no
@@ -498,7 +498,7 @@ print(t.rev.get("game/G3", "home"))      # None: every row retracted
 # pattern, and subjects as a table.
 
 # %% [markdown]
-# ### `get`, `in`, `history`
+# ### get, in, history
 
 # %%
 rev = L.at()
@@ -525,7 +525,7 @@ for row in rev.history("game/G1", "officials", "kim"):
 # remove of `kim` is listed, in order.
 
 # %% [markdown]
-# ### `all` binds the open positions
+# ### all binds the open positions
 
 # %%
 print(sorted(rev.all("game/G1")))       # (predicate, object) pairs
@@ -547,7 +547,7 @@ print(rev.get("game/G1", "home", since=rev1))   # None: at rev1
 # to an interval: `rev.all(since=a)` is the delta from `a`.
 
 # %% [markdown]
-# ### Subjects as a table: `select`
+# ### Subjects as a table: select
 
 # %%
 print(sorted(rev.select(("home", "away"), s="game/*")))
@@ -615,7 +615,7 @@ prod_rev = L.at(rev["env/prod", "rev"])       # L.at("2")
 print(prod_rev.id, prod_rev.get("game/G1", "court"))   # 2 south
 
 # %% [markdown]
-# ### Predicate typing: `db/type`
+# ### Predicate typing: db/type
 #
 # Checked at the write and on the strict reads.
 
@@ -717,7 +717,7 @@ print("db/repo/demo-game:", L.at()["db/repo/demo-game"])
 # db/repo/demo-game: {'db/commit': '<the demo commit>'}
 
 # %% [markdown]
-# ### Transaction locking: `bump` under `lock=`
+# ### Transaction locking: bump under lock=
 #
 # `bump` raises every other clock, here a schema's.
 
