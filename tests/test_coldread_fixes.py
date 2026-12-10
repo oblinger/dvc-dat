@@ -47,13 +47,14 @@ def test_materialise_at_an_absolute_path_keeps_a_users_folder(tmp_path):
     assert (mine / "notes" / "thesis.txt").read_text() == "months of work\n"
 
 
-def test_materialise_at_an_absolute_path_replaces_its_own_earlier_folder(tmp_path):
+def test_materialise_at_an_absolute_path_keeps_an_edit_and_fills_an_empty_folder(tmp_path):
     store, files = _stored(tmp_path)
     dest = tmp_path / "alias"
     Dat._materialise("ab" * 32, files, store, str(dest))
-    (dest / "out.txt").write_text("edited\n")
-    Dat._materialise("ab" * 32, files, store, str(dest))
-    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+    (dest / "out.txt").write_text("edited\n")               # bytes the store does not hold: never deleted
+    with pytest.raises(FileExistsError):
+        Dat._materialise("ab" * 32, files, store, str(dest))
+    assert (dest / "out.txt").read_text() == "edited\n"
     empty = tmp_path / "empty"
     empty.mkdir()
     assert sorted(p.name for p in Dat._materialise("ab" * 32, files, store, str(empty)).iterdir()) == \
@@ -94,6 +95,29 @@ def test_failed_create_leaves_no_claimed_folder(world, tmp_path):
     with pytest.raises(TypeError):
         world.create({"dat": {"name": "bad"}, "v": object()})
     assert not (tmp_path / "data" / "bad").exists()
+    (tmp_path / "data" / "runs").mkdir()
+    with pytest.raises(TypeError):
+        world.create({"dat": {"name": "runs/a/b"}, "v": object()})
+    assert sorted(p.name for p in (tmp_path / "data").iterdir()) == ["runs"]     # the parents it made go too
+    assert list((tmp_path / "data" / "runs").iterdir()) == []
+
+
+def test_create_at_a_dangling_symlink_is_refused(world, tmp_path):
+    import os
+    import signal
+
+    os.symlink(str(tmp_path / "unmounted" / "r"), str(tmp_path / "data" / "r"))
+
+    def stuck(*_a):
+        raise TimeoutError("create is looping")
+    old = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(5)
+    try:
+        with pytest.raises(FileExistsError):
+            world.create({"dat": {"name": "r"}, "v": 1})
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
 
 
 # --- 5: overwrite never deletes an artifact -----------------------------------------------------
@@ -281,6 +305,38 @@ def test_a_sealed_dats_run_refusal_does_not_recommend_a_copy(world):
     assert "sealed" in str(e.value) and "copy" not in str(e.value)
     with pytest.raises(RuntimeError):            # what a copy would give: sealed too
         world._execute(d.copy("s2"))
+
+
+@pytest.mark.parametrize("mode", ["hardlink", "copy"])
+def test_materialise_re_places_an_unstamped_folder_an_older_release_left(tmp_path, mode):
+    import os
+
+    store, files = _stored(tmp_path)
+    dest = tmp_path / f"legacy-{mode}"
+    dest.mkdir()
+    for rel, h in files.items():                    # as 3.2.0 left it: hardlinks to the blobs (or copies), no stamp
+        if mode == "hardlink":
+            os.link(store.path(h), dest / rel)
+        else:
+            (dest / rel).write_bytes(store.path(h).read_bytes())
+    Dat._materialise("ab" * 32, files, store, str(dest))       # the same value again
+    other = {"_spec_.yaml": files["_spec_.yaml"]}
+    Dat._materialise("cd" * 32, other, store, str(dest))       # re-pointed to another
+    assert sorted(p.name for p in dest.iterdir()) == ["_spec_.yaml"]
+
+
+def test_materialise_never_trusts_a_stale_stamp(tmp_path):
+    import shutil
+
+    store, files = _stored(tmp_path)
+    dest = tmp_path / "reused"
+    Dat._materialise("ab" * 32, files, store, str(dest))
+    shutil.rmtree(dest)                                         # the stamp row stays behind
+    (dest / "notes").mkdir(parents=True)
+    (dest / "notes" / "thesis.txt").write_text("months of work\n")
+    with pytest.raises(FileExistsError):
+        Dat._materialise("ab" * 32, files, store, str(dest))
+    assert (dest / "notes" / "thesis.txt").read_text() == "months of work\n"
 
 
 # --- 4: the hash-named folder is checked again on every load -----------------------------------

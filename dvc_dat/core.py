@@ -700,13 +700,16 @@ class DatManager:
         names = Template({**spec, _NAME_KEY: counted}, load=self.ns.load, tz=self.ns._tz())
         expanded_path, skip_execution, count = self._place(path, lambda n: names.name(_NAME_KEY, n),
                                                            target_exists=target_exists, wipe=False)
+        parents = self.__dict__.get("_claimed_parents", {}).pop(expanded_path, [])
         if skip_execution:
             return self.load(expanded_path), True
         try:
             return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False
         except BaseException:
-            if os.path.isdir(expanded_path) and not os.listdir(expanded_path):
-                os.rmdir(expanded_path)         # the folder `_place` claimed, left empty by a create that failed
+            # the folder `_place` claimed, and the parents it made for it, left empty by a create that failed
+            for folder in [expanded_path, *parents]:
+                if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
+                    os.rmdir(folder)
             raise
 
     def _made(self, own: Optional[str], template: str, target_exists: str, names: "Template",
@@ -1553,11 +1556,18 @@ class DatManager:
             expanded_path = os.path.join(self._dat_folders[0], expanded)
             if not os.path.exists(expanded_path):
                 leaf = expanded_path.rstrip(os.sep) or expanded_path
+                made, up = [], os.path.dirname(leaf)
+                while up and not os.path.exists(up) and up != os.path.dirname(up):
+                    made.append(up)
+                    up = os.path.dirname(up)
                 os.makedirs(os.path.dirname(leaf), exist_ok=True)
                 try:
                     os.mkdir(leaf)
+                    self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = made   # deepest first
                 except FileExistsError:
-                    continue                    # made by another creator a moment ago: settled again
+                    if os.path.exists(leaf):
+                        continue                # made by another creator a moment ago: settled again
+                    raise                       # a dangling symlink stands there
                 return expanded_path, False, count
             elif target_exists == "use":
                 return expanded_path, True, count
@@ -2310,8 +2320,9 @@ class Dat(Value, metaclass=_DatMeta):
         `<name>` when a name is given (an absolute path: there), else at the hash's first 16 hex. Files are
         placed by `store.get_to` (clones where the filesystem can, never links); a named folder holding other
         content, or a hash-named one changed since this store placed it, is replaced by a new folder, never edited
-        in place, a subdat placed inside it kept. An absolute name never replaces a folder this store did not place:
-        one holding anything is `FileExistsError`."""
+        in place, a subdat placed inside it kept. An absolute name replaces a folder only when every file in it (a
+        subdat's aside) holds bytes this store holds, as a folder any release placed there does; one holding anything
+        else is `FileExistsError`, naming the remedy."""
         from .ledger.sandbox import unguarded     # the store's own write, also inside a sandboxed body
 
         absolute = name is not None and os.path.isabs(name)
@@ -2324,9 +2335,9 @@ class Dat(Value, metaclass=_DatMeta):
         with unguarded():
             # a hash-named folder without a stamp is still being placed (here or by another process): filled in below
             if dest.exists() and (name is not None or store.stamps(dest)) and not _holds(dest, files, store):
-                if absolute and not store.stamps(dest) and not (dest.is_dir() and not any(dest.iterdir())):
-                    raise FileExistsError(f"{dest}: holds content this store did not place; not replaced by the "
-                                          f"dat {h[:16]}")
+                if absolute and not _only_stored_bytes(dest, store):
+                    raise FileExistsError(f"{dest}: holds files whose bytes this store does not hold; not replaced "
+                                          f"by the dat {h[:16]}: move them away, or give the run another path")
                 old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
                 subdats = list(subdat_dirs(dest))
                 dest.rename(old)
@@ -2504,6 +2515,27 @@ class _DatPreds(dict):
         for k, v in defaults.items():
             if k not in self._explicit and k not in self._dropped:
                 dict.__setitem__(self, k, v)
+
+
+def _only_stored_bytes(dest: Path, store: Any) -> bool:
+    """Is `dest` a folder whose every file (a subdat's aside) holds bytes `store` holds, so replacing it loses nothing?
+    A file standing as its stamp row records (same inode, size, mtime and ctime) is taken by that row's hash; any other
+    is hashed. A folder a release placed qualifies, stamped or not, its files copies or hardlinks of the blobs; one
+    holding anything else, or a path that is not a folder, does not."""
+    from .ledger.store import file_sha, stamp_holds
+
+    if not dest.is_dir():
+        return False
+    rows = store.stamps(dest)
+    for root, dirs, names in os.walk(dest):
+        dirs[:] = [d for d in dirs if not is_subdat_dir(os.path.join(root, d))]
+        for n in names:
+            p = Path(root, n)
+            row = rows.get(p.relative_to(dest).as_posix())
+            h = row[0] if isinstance(row, list) and row and stamp_holds(row, p, row[0]) else file_sha(p)
+            if not store.exists(h):
+                return False
+    return True
 
 
 def _holds(dest: Path, files: Dict[str, str], store: Any) -> bool:
