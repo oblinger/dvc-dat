@@ -23,15 +23,12 @@ description: "dvc-dat in ten minutes: six design decisions and what each was cho
 
 ## Design decisions
 
-### 1. Layer open-source tools
+### 1. Build a Python-native layer using relevant open-source tools
 
-- **Git** pins each computation to the exact code it ran.
-- **Cloud buckets** give transparent artifact persistence, across clouds.
-- **A SQLite or Postgres triple store** holds append-only functional data.
-- **It layers inside data and orchestration tools** such as DVC, MLflow, Airflow and Slurm: a dat is an ordinary folder and a `@dat.fn` an ordinary Python function, so those tools version, log and schedule them as they would anything else.
-
-
-**What it is not.** Not a dashboard, a job scheduler, a workflow engine or a hosted service. Functions stay ordinary Python in a git repository, marked with one decorator, `@dat.fn`. No server, no pipeline language.
+- **Git** integration is used to pin computation to the exact code it run.
+- **Cloud buckets** provide artifact persistence, transparently across clouds.
+- **Postgres/SQL** holds append-only functional data in graph-based triples format.
+- **Fits inside data and orchestration tools** such as DVC, MLflow, Airflow and Slurm: a dat is an ordinary file-folder and a `@dat.fn` an ordinary Python function, so those tools version, log and schedule them as they would anything else. One decorator; no server, no pipeline language.
 
 ### 2. Facts are appended, never overwritten
 
