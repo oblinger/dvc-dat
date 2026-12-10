@@ -30,11 +30,11 @@
 # %% [markdown]
 # # dvc-dat walkthrough
 #
-# One small project, built in a temp folder, run top to bottom against dvc-dat 2.12:
+# One small project, built in a temp folder, run top to bottom:
 # a mounted folder of YAML templates, a `dat.base` chain, `Dat.manager.run()` and a keyword
 # fork, loading a dat, the `merge_dicts` recipe, and the command-line main.
 # Nothing is written outside the temp folder. The reference is in
-# [`doc/`](../index.md).
+# [the docs site](https://oblinger.github.io/dvc-dat/).
 
 # %% [markdown]
 # ## The project

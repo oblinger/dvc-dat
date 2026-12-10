@@ -20,8 +20,10 @@ From a clone: `pip install -e .`. The base install needs pyyaml alone; it stores
 | `hydra` | hydra-core (brings `expand`): Hydra's override grammar on the command line (`+k=v`, `~k`, `a,b`, `-m`) |
 | `tools` | pandas: the tables (`dt.from_dat`, `Cube`) |
 | `excel` | xlsxwriter (brings `tools`): Excel reports |
+| `pg` | psycopg: a ledger in a Postgres database |
+| `video` | fsspec: a `Video` value read from a URL (`gs://` also needs gcsfs, `https://` aiohttp) |
 
-`pip install -e ".[hydra]"` is the full DAT.
+`pip install -e ".[hydra]"` is the full spec grammar; `pip install -e ".[hydra,tools,excel,pg,video]"` is every extra.
 
 ## Usage
 

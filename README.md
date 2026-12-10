@@ -30,8 +30,9 @@ is a folder on your disk, or a Postgres database when a team shares one.
 
 ## In nine lines
 
-An illustration: `my-experiments` stands for your own git repository, whose `exp/train.py` holds a function
-`fit(rev, *, lr: float)` marked `@dat.fn`. The [Rerunning](https://oblinger.github.io/dvc-dat/DAT%20Demos/demo-rerunning/) 
+An illustration: `my-experiments` stands for your own git repository, with a remote, whose package `exp` is
+importable and has a `__version__`, and whose `exp/train.py` holds a function `fit(rev, *, lr: float) -> dict`
+marked `@dat.fn`. The [Rerunning](https://oblinger.github.io/dvc-dat/DAT%20Demos/demo-rerunning/) 
 notebook runs the same steps end to end.
 
 ```python

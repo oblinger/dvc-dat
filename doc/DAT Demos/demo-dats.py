@@ -32,7 +32,7 @@
 #
 # The vehicle is two tiny dat kinds from `demo_kinds/compute.py`: `Numbers`, a list of integers,
 # and `Compute`, whose call is an expression over other dats, `["+", a, b]` or `["*", c, a]`, so
-# the dependencies are visible in the data itself. Reference: [concepts](../concepts.md).
+# the dependencies are visible in the data itself. Reference: [Concepts](https://oblinger.github.io/dvc-dat/concepts/).
 
 # %% [markdown]
 # ## A store, and two dats

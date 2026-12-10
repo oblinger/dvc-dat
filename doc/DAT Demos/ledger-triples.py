@@ -702,7 +702,7 @@ import demo_game                       # discovery sees it imported
 # version of that package's code that runs were exposed to;
 # `db/repo/demo-game`'s `db/commit` is the commit of the latest clean
 # run. The ledger writes and reads both, so both carry `db/`. The first run from a clean
-# checkout writes both ([Ledger: dats](ledger-dats.ipynb) shows it);
+# checkout writes both ([Ledger: dats](https://oblinger.github.io/dvc-dat/DAT%20Demos/ledger-dats/) shows it);
 # this sheet runs nothing, so it adds the two rows such a run writes.
 
 # %%
