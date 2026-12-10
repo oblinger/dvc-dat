@@ -66,7 +66,7 @@ def merge_dicts(*dicts: Dict, inplace: bool = False) -> Dict:
             dict_1[k] = _merge_by_name([], v)
         else:
             dict_1[k] = deepcopy(v)
-    return merge_dicts(dict_1, *dicts[2:])
+    return merge_dicts(dict_1, *dicts[2:], inplace=True)    # dict_1 is the caller's, or a copy made above
 
 
 def _named_list(value: Any) -> bool:

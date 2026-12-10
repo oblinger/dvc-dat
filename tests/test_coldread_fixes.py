@@ -243,6 +243,17 @@ def test_a_missing_dependency_named_like_a_prefix_is_raised(tmp_path, monkeypatc
         assert e.value.name == "coldpkg"
 
 
+# --- 16: merge_dicts(inplace=True) merges every dict into the first --------------------------------
+def test_merge_dicts_inplace_of_three():
+    from dvc_dat.core import merge_dicts
+
+    a, b, c = {"x": 1}, {"y": 2}, {"z": 3}
+    out = merge_dicts(a, b, c, inplace=True)
+    assert out is a and a == {"x": 1, "y": 2, "z": 3}
+    first = {"x": 1}
+    assert merge_dicts(first, b, c) == {"x": 1, "y": 2, "z": 3} and first == {"x": 1}
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)
