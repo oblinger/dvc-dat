@@ -1,15 +1,27 @@
 ---
 description: "dvc-dat in ten minutes: five design decisions and what each was chosen over, a run to repeat, and the evidence."
 ---
+:>> 
 # A tour of DVC-DAT
-Five design decisions and what each was chosen over, one run to repeat, the code to read, and the evidence.
+Every result remembers the exact code and inputs that made it, and can be rebuilt to check.
+
+| Go straight to | |
+| --- | --- |
+| **Code** | [github.com/oblinger/dvc-dat](https://github.com/oblinger/dvc-dat) |
+| **Architecture** | [The dat, the ledger, and where they meet](DAT%20Architecture.md) |
+| **See it run** | [Rerunning](DAT%20Demos/demo-rerunning.ipynb), the notebook this tour walks through |
+| **Whole API** | [API walkthrough](DAT%20Demos/api-walkthrough.ipynb), one notebook |
+| **Install** | [Install, run and test](install.md) |
+
+Or read on: ten minutes, five design decisions and what each was chosen over.
 
 ## The problem
 
-An experiment, an evaluation or a data pipeline produces a number, and weeks later someone asks where it came from.
-The answer needs the exact code, the exact inputs and the state of the data then; most projects keep none of the three in a checkable form.
+A pipeline produces a number, and weeks later someone asks where it came from. Answering needs the exact code, the exact inputs, and the state of the data then.
 
 dvc-dat records all three for every result, and can rebuild a result and say whether the bytes came out the same.
+
+**Where it sits.** It is not an alternative to DVC or MLflow. It is a layer for the Python side of the work: a handle on code and data that loads and runs them on demand and records what each result depended on. A dat is an ordinary folder, so DVC can version it and MLflow can log it beside everything else.
 
 **What it is not.** Not a dashboard, a job scheduler, a workflow engine or a hosted service.
 Functions stay ordinary Python in a git repository, marked with one decorator, `@dat.fn`.
@@ -17,13 +29,22 @@ The ledger is a folder on disk, or a Postgres database a team shares. No server,
 
 ## Two concepts
 
-[![The dat, the ledger, and where they meet](DAT%20Architecture.svg)](DAT%20Architecture.md)
+[![The dat, the ledger, and where they meet](DAT%20Architecture.svg)](DAT%20Architecture.md) 
 
 **The ledger** is an append-only database of facts, on Datomic's model. Each fact is a row (subject, predicate, object) written at a revision. A write adds rows under a new revision; nothing is updated or deleted. Every read names one revision, which never changes.
 
 **The dat** is a Python object backed by a folder. The folder holds `_spec_.yaml`, the complete recipe that made it, the files the run wrote, and `_result_.yaml`, what the run returned. The recipe takes no arguments from outside.
 
-**Where they meet.** A dat is stored in the ledger as a value: its bytes are the folder's manifest, `{relpath: sha256}`, and the files go to a store addressed by hash.
+**Two entry points.** `Dat.manager.run` is the dat layer on its own: it forks a spec into a new folder and runs it. `@dat.fn` is the ledger's: a function whose every call is recorded and remembered. They meet when a `@dat.fn` function builds a dat.
+
+**One call, end to end:**
+
+1. A `@dat.fn` function is called with its keys.
+2. The ledger looks the call up. If every module and input it recorded still holds at the revision asked, the stored result comes back and nothing runs.
+3. Otherwise a fresh worker process runs it, loading only mounted code and recording every read.
+4. A function that builds a dat is handed a fresh folder; it writes its files there and returns `Dat(path)`.
+5. The files go to a store addressed by hash, and the ledger stores the dat as a value whose bytes are its manifest, `{relpath: sha256}`.
+6. Later, `pin` keeps the commit alive and `rerun` rebuilds the result and compares.
 
 ## Five design decisions
 
@@ -44,7 +65,7 @@ The ledger is a folder on disk, or a Postgres database a team shares. No server,
 ### 3. Provenance down to the bytes of each module loaded
 
 - **Problem.** A commit id does not say what code ran. The working tree may be dirty, and the caller may have imported other code first.
-- **Choice.** A mounted function runs in a fresh process forked for the one call. An import hook loads only mounted code from the repository. An audit hook refuses reads outside the mounts and stored data, writes outside the output folder, network other than the ledger's database, and new processes. Each module loaded is recorded by sha256; that set is the code's identity, the commit only a description beside it.
+- **Choice.** A mounted function runs in a fresh process forked for the one call. An import hook loads only mounted code from the repository. An audit hook keeps the record complete: a read outside the mounts and stored data, a write outside the output folder, network other than the ledger's database, or a new process would be a dependency the ledger cannot see, so it is refused. Each module loaded is recorded by sha256; that set is the code's identity, the commit only a description beside it. This is provenance tracking, not a security boundary: it exists so every result knows exactly what it depended on, and reproducibility follows from that.
 - **Rejected: recording the commit, in the caller's process.** The commit misses uncommitted edits; an in-process call can read whatever the caller left in memory. The cost: a fork per call, and a body that must start a subprocess runs unsandboxed.
 - **Code.** The worker and its guards: [`ledger/sandbox.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/sandbox.py). The code identity: [`ledger/code.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/code.py).
 
@@ -106,7 +127,7 @@ The [API reference](api/index.md) is generated from these docstrings.
 ## How it is verified
 
 - **Tests.** 2,193 pytest tests. In [CI on 2026-12-09](https://github.com/oblinger/dvc-dat/actions/runs/48423339546), with Postgres: 2,171 pass, 16 skip, 6 are expected failures. Without Postgres its cases skip and 1,598 pass.
-- **CI** ([test.yml](https://github.com/oblinger/dvc-dat/blob/main/.github/workflows/test.yml)) runs on every push to `main` and every pull request touching code: Python 3.11 and 3.14; three install tiers (base, `expand`, every extra); once in a single process, to catch state leaking between tests; once against Postgres 16. A [separate check](https://github.com/oblinger/dvc-dat/blob/main/scripts/check_public.py) fails any change that refers to a private workspace.
+- **CI** ([test.yml](https://github.com/oblinger/dvc-dat/blob/main/.github/workflows/test.yml)) runs on every push to `main` and every pull request touching code: Python 3.11 and 3.14; three install tiers (base, `expand`, every extra); once in a single process, to catch state leaking between tests; once against Postgres 16.
 - **Coverage.** 86% of 11,353 statements, from the on-demand [coverage workflow](https://github.com/oblinger/dvc-dat/blob/main/.github/workflows/coverage.yml) with Postgres. Lines a sandboxed body runs in its worker are not counted, so `sandbox.py` reads 52%.
 - **Notebooks.** The suite executes nine of the ten tutorial notebooks top to bottom, and checks all ten against the scripts they are generated from.
 - **Versions.** Semver, every change in the [changelog](https://github.com/oblinger/dvc-dat/blob/main/CHANGELOG.md). The current release is 3.2.0, the third major; [About](about.md) says what each major means.
