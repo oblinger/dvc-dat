@@ -968,11 +968,12 @@ class DatManager:
                 index[sha256] = {"dat": name}
 
     def _index_forget(self, name: str) -> None:
-        """Drop every key that leads to the dat `name`."""
+        """Drop every key that leads to the dat `name` or to a dat inside its folder."""
         if not os.path.exists(self._index_file):
             return
         with self._index_update() as index:
-            for key in [k for k, v in index.items() if v == {"dat": name}]:
+            for key in [k for k, v in index.items()
+                        if set(v) == {"dat"} and (v["dat"] == name or str(v["dat"]).startswith(name + "/"))]:
                 del index[key]
 
     def reindex(self) -> int:
@@ -2045,7 +2046,8 @@ class Dat(Value, metaclass=_DatMeta):
     def delete(self, *, must_exist=True) -> bool:
         """Delete the folder and its contents; ``TypeError`` on a ledger project, which never deletes.
 
-        Drops the dat from the load cache and its keys from the index, then removes the folder. ``True`` when removed;
+        Drops the dat from the load cache and its keys, and those of the dats inside it, from the index, then removes
+        the folder. ``True`` when removed;
         a missing folder raises ``Exception`` with ``must_exist``, else returns ``False``.
         """
         self._world()._refuse_delete_on_a_ledger(
@@ -2078,7 +2080,8 @@ class Dat(Value, metaclass=_DatMeta):
     def move(self: DatType, new_path: Union[str, Path]) -> DatType:
         """Move this dat's folder to ``new_path``; returns the dat loaded from its new place.
 
-        Drops the old name's index keys and keys the moved dat's hash to its new name. An existing target raises
+        Drops the index keys of the old name and of the dats inside it, and keys the moved dat's hash to its new name
+        (a dat inside it is keyed again when its URN is next loaded). An existing target raises
         ``Exception``. Dependency maps that recorded the old name keep it.
         """
         manager = self._world()
@@ -2086,8 +2089,9 @@ class Dat(Value, metaclass=_DatMeta):
         new_path_ = manager._resolve_path(new_path)
         if os.path.exists(new_path_):
             raise Exception(f"DAT MOVE: Folder exists {new_path!r}.")
-        manager._index_forget(self.get_path_name())
+        old_name = self.get_path_name()
         shutil.move(self._path, new_path_)
+        manager._index_forget(old_name)         # the dats inside it too: a URN of one is found again at its new place
         moved = manager._load(new_path_, dat_class=type(self))
         if moved._sha256():
             manager._index_dat(moved, None)

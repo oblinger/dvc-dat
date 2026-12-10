@@ -195,6 +195,27 @@ def test_run_time_of_a_run_longer_than_a_day(world, monkeypatch):
     assert Dat.get(dat.run.get_results(), "dat.run_time") == "25:00:05.250"
 
 
+# --- 6: moving or deleting a dat carries the dats inside it -----------------------------------------
+def test_a_dat_inside_a_moved_dat_loads_by_its_urn(world):
+    world.create({"dat": {"name": "c"}})
+    child = world.create({"dat": {"name": "c/child"}, "x": 1})
+    child.save()
+    h = child._sha256()
+    world.load("c").move("d")
+    assert world.load(h).get_path_name() == "d/child"
+
+
+def test_deleting_a_dat_drops_the_keys_of_the_dats_inside_it(world):
+    world.create({"dat": {"name": "c"}})
+    child = world.create({"dat": {"name": "c/child"}, "x": 1})
+    child.save()
+    h = child._sha256()
+    world.load("c").delete()
+    assert h not in world._read_index()
+    with pytest.raises(KeyError):
+        world.load(h)
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)
