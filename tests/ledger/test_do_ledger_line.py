@@ -121,6 +121,36 @@ def test_dry_run_of_a_dat_spec_prints_the_spec_it_would_run(project, capsys):
     assert "do: mnt.proj.work.double" in out and "n: 7" in out
 
 
+@pytest.fixture
+def runs(monkeypatch):
+    """Every `Rev.run` call as `(target, keywords)`; each is a hit, so nothing runs."""
+    from types import SimpleNamespace
+
+    from dvc_dat.ledger.rev import Rev
+
+    calls = []
+
+    def run(self, target, /, **kw):
+        calls.append((target, kw))
+        return SimpleNamespace(preds={})
+    monkeypatch.setattr(Rev, "run", run)
+    return calls
+
+
+@pytest.mark.parametrize("word, key, value", [("clean=true", "clean", True), ("path=out", "path", "out"),
+                                              ("seal=x", "seal", "x"), ('kwargs={"a":1}', "kwargs", {"a": 1})])
+def test_a_ledger_functions_key_never_binds_a_run_option(project, capsys, runs, word, key, value):
+    code, _, err = x(project, "mnt.proj.work.double", "n=1", word, capsys=capsys)
+    assert (code, err) == (0, "")
+    assert runs == [("mnt.proj.work.double", {"seal": "get", "path": None, "kwargs": {"n": 1, key: value}})]
+
+
+def test_a_dat_run_functions_key_named_like_a_run_option_is_refused(project, capsys, runs):
+    (project / "fns" / "plain.py").write_text("def go(dat, clean=False):\n    dat.save()\n")
+    code, _, err = x(project, "mnt.proj.plain.go", "clean=true", capsys=capsys)
+    assert code == 1 and "cannot be named clean" in err and runs == []
+
+
 def test_a_multirun_dry_run_prints_one_line_per_point(project, capsys):
     pytest.importorskip("hydra")                                # a sweep is Hydra's grammar
     code, out, _ = x(project, "mnt.proj.work.double", "n=1,2,3", "-m", "--dry-run", capsys=capsys)

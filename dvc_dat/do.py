@@ -451,6 +451,8 @@ def _ledger_of(config: Union[None, str, Path], *, namespace: bool = False) -> An
 
 
 RESERVED_RUN_KEYS = ("alias",)                # control options on a ledger run, never a key
+_RUN_OPTIONS = ("seal", "clean", "path", "kwargs")     # `Rev.run`'s own keywords: a ledger function gets its keys
+                                                       # whole through `kwargs=`, so they never bind these
 
 
 def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags: set) -> int:
@@ -465,9 +467,13 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
     target, fixed = args[0], args[1:]
     if fixed:
         return _fail(f"a run through the ledger takes keywords only (KEY=VALUE); got {fixed!r}")
+    from .ledger.fn import Fn
+
     rev = ledger.at()
     spec: Any = None
+    obj: Any = None
     is_file = os.path.isfile(target) and target.endswith((".yaml", ".yml", ".json"))
+    main = False
     try:
         if is_file:
             with open(target) as f:
@@ -478,11 +484,14 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
             obj = rev.ns.load(target)
             if isinstance(obj, dict):
                 spec = obj
+        main = spec is not None and isinstance(spec.get("main"), str)
+        if main:
+            obj = rev.ns.load(spec["main"])
     except Exception as e:
         if os.environ.get("DAT_DEBUG"):
             raise
         return _fail(f"cannot load {target!r}: {_message(e)}", code=2)
-    main = spec is not None and isinstance(spec.get("main"), str)
+    ledger_fn = isinstance(obj, Fn) and obj.kind == "ledger"     # its keys go whole, as `kwargs=`
     if spec is not None and not main and not isinstance(spec.get("dat"), dict):
         return _fail(f"{target}: a spec run through the ledger is a dat spec (`dat:` naming its run "
                      "function in `dat.do`) or names a ledger function in `main`")
@@ -514,9 +523,14 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
                         raise
                     return _fail(f"cannot resolve {target!r}: {_message(e)}")
             continue
+        clash = sorted(set(keys) & set(_RUN_OPTIONS))
+        if clash and not ledger_fn:
+            return _fail(f"{target!r} runs as a dat, whose keys cannot be named {', '.join(clash)}: "
+                         "rev.run takes those names as its own options")
+        passed = {"kwargs": keys} if ledger_fn else keys
         try:
-            hit = rev.run(run_target, seal="get", path=alias, **keys)
-            value = hit or rev.run(run_target, path=alias, **keys)
+            hit = rev.run(run_target, seal="get", path=alias, **passed)
+            value = hit or rev.run(run_target, path=alias, **passed)
         except Exception as e:
             if os.environ.get("DAT_DEBUG"):
                 raise
