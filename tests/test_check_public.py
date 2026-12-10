@@ -28,7 +28,7 @@ def kinds(tmp_path, line: str, name: str = "page.md") -> set:
     ("/tmp/" + "svp" + "1468/res", "tracking id"),
     ("remote_prefix: " + "sv-ai" + "-data/", "internal resource"),
     ("Measured on `" + "dev_" + "job26`", "internal resource"),
-    ("built by " + "sport" + "svisio", "organization"),
+    ("built by " + "sports" + "visio", "organization"),
 ])
 def test_a_private_reference_is_found(tmp_path, line, kind):
     assert kind in kinds(tmp_path, line)
@@ -45,6 +45,6 @@ def test_an_ordinary_line_passes(tmp_path, line):
 
 
 def test_the_author_is_allowed_only_where_listed(tmp_path):
-    author = "Dan" + " Oblinger"
+    author = "D" + "an Oblinger"
     assert kinds(tmp_path, f'authors = [{{name = "{author}"}}]', "other.toml") == {"person"}
     assert check_public.ALLOW_TEXT["pyproject.toml"] == (author,)
