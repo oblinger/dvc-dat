@@ -5,6 +5,9 @@
 
 **Every result remembers how it was made.**
 
+New here? [A tour of DVC-DAT](https://oblinger.github.io/dvc-dat/tour/): five design decisions and what each was
+chosen over, a run to repeat, and the evidence, in ten minutes.
+
 For people whose experiments, evaluations or data pipelines produce numbers that have to be traced and rebuilt.
 
 dvc-dat is a ledger for Python work. Run a function through it and the result is stored with the exact code and

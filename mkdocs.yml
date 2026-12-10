@@ -19,6 +19,7 @@ extra_css:
 
 nav:
   - Overview: index.md
+  - Tour: tour.md
   - Concepts: concepts.md
   - Tutorials:
       - tutorials.md

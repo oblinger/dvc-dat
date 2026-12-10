@@ -11,6 +11,7 @@ hide:
 <p class="front-buttons">
 <a class="md-button md-button--primary" href="DAT%20Demos/demo-rerunning/">See it work</a>
 <a class="md-button" href="https://github.com/oblinger/dvc-dat">Read the code</a>
+<a class="md-button" href="tour/">Take the tour</a>
 </p>
 </div>
 
