@@ -254,6 +254,23 @@ def test_merge_dicts_inplace_of_three():
     assert merge_dicts(first, b, c) == {"x": 1, "y": 2, "z": 3} and first == {"x": 1}
 
 
+# --- 17: --info and the ledger lookup read the config the world was built from ---------------------
+def test_info_names_a_config_under_another_name(tmp_path, capsys):
+    from dvc_dat import DatManager, Namespace, do
+
+    (tmp_path / "lab.yaml").write_text("dat_folders: labdata\n")
+    (tmp_path / ".datconfig.yaml").write_text("dat_folders: other\n")
+    saved = Dat.manager
+    Dat.manager = DatManager.load_dat_config(tmp_path / "lab.yaml", ns=Namespace())
+    try:
+        assert do._config_file(None) == tmp_path / "lab.yaml"
+        assert do._cmd_info([]) == 0
+    finally:
+        Dat.manager = saved
+    out = capsys.readouterr().out
+    assert str(tmp_path / "lab.yaml") in out and "dat_folders: labdata" in out
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)

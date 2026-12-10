@@ -423,12 +423,10 @@ def _print_spec(namespace: Namespace, spec: Dict[str, Any]) -> None:
 
 
 def _config_file(config: Union[None, str, Path]) -> Optional[Path]:
-    """The `.datconfig.yaml` in force: `config` (a file or its folder), else the manager's."""
+    """The `.datconfig.yaml` in force: `config` (a file or its folder), else the file the manager was built from."""
     if config is None:
-        folder = getattr(Dat.manager, "_config_dir", None)
-        config = os.path.join(folder, DAT_CONFIG_FILE) if folder else None
-    if config is None:
-        return None
+        built_from = getattr(Dat.manager, "_config_file", None)
+        return Path(built_from) if built_from and os.path.isfile(built_from) else None
     path = Path(config)
     path = path if path.suffix in (".yaml", ".yml") else path / DAT_CONFIG_FILE
     return path if path.is_file() else None
@@ -562,7 +560,7 @@ def _cmd_info(argv: List[str]) -> int:
     print(f"# Dat folder        : {manager._dat_folders[0]}")
     print(f"# Artifact folder   : {manager._art_folder or '(none)'}")
     print(f"# .datconfig folder : {config_dir}")
-    config_file = os.path.join(config_dir, DAT_CONFIG_FILE) if config_dir else None
+    config_file = getattr(manager, "_config_file", None)
     if config_file and os.path.exists(config_file):
         print(f"# .datconfig.yaml   : {config_file}")
         with open(config_file) as f:
