@@ -166,6 +166,20 @@ def test_to_excel_docs_of_one_column_name_files_by_value(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["t north.xlsx", "t south.xlsx"]
 
 
+# --- 9: a cube over nested containers counts each dat once ----------------------------------------
+def test_cube_counts_a_nested_containers_dats_once(world):
+    pytest.importorskip("pandas")
+    from dvc_dat.dat_tools import Cube
+
+    kind = "dvc_dat.core.DatContainer"
+    a = world.create({"dat": {"name": "A", "kind": kind}})
+    world.create({"dat": {"name": "A/B", "kind": kind}})
+    world.create({"dat": {"name": "A/B/C"}})
+    world.create({"dat": {"name": "A/D"}})
+    cube = Cube(dats=a, point_fns=[lambda d: {"leaf": d.get_path_name()}])
+    assert sorted(p["leaf"] for p in cube.points) == ["A/B/C", "A/D"]
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)

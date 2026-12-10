@@ -330,7 +330,10 @@ class Cube(object):
             this_index: Union[int, str], indicies: Dict[str, str]) -> None:
         """Recursively scans 'source' adding points derived from each md.Dat."""
         if isinstance(source, DatContainer):
-            self._add_dats(source.get_dats(), source.get_path_name(), indicies)
+            dats = source.get_dats()            # every dat below it, a nested container's own dats included
+            inner = [d.get_path() for d in dats if isinstance(d, DatContainer)]
+            own = [d for d in dats if not any(d.get_path().startswith(c.rstrip(os.sep) + os.sep) for c in inner)]
+            self._add_dats(own, source.get_path_name(), indicies)    # a nested container adds its own
         elif isinstance(source, Dat):
             the_point, points = {}, []
             for fn in self.point_fns:
