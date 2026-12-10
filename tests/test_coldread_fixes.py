@@ -271,6 +271,18 @@ def test_info_names_a_config_under_another_name(tmp_path, capsys):
     assert str(tmp_path / "lab.yaml") in out and "dat_folders: labdata" in out
 
 
+# --- 12: a sealed dat's refusal recommends only what works ----------------------------------------
+def test_a_sealed_dats_run_refusal_does_not_recommend_a_copy(world):
+    world.ns.mount(at="noop_fn", value=lambda dat: None)
+    d = world.create({"dat": {"do": "noop_fn", "name": "s"}})
+    d.save()
+    with pytest.raises(RuntimeError) as e:
+        world._execute(d)
+    assert "sealed" in str(e.value) and "copy" not in str(e.value)
+    with pytest.raises(RuntimeError):            # what a copy would give: sealed too
+        world._execute(d.copy("s2"))
+
+
 # --- 4: the hash-named folder is checked again on every load -----------------------------------
 def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     store, files = _stored(tmp_path)

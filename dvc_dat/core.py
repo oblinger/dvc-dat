@@ -1442,7 +1442,7 @@ class DatManager:
             raise TypeError(f"{DAT_DO} in {dat!r} is {fn!r}, not callable")
         if dat._standing() in _FROZEN:
             raise RuntimeError(f"run: {dat!r} is sealed; run its recipe as a new dat with "
-                               "Dat.manager.run(dat.get_spec(), ...), or copy it")
+                               "Dat.manager.run(dat.get_spec(), ...)")
         code = _code_of(fn)
         if dat._demands_referenceable() and (code is None or code.get("dirty")):
             raise RuntimeError(f"run: {dat!r} demands dat.standing: referenceable, and "
@@ -2070,7 +2070,8 @@ class Dat(Value, metaclass=_DatMeta):
         """A copy of the folder at ``new_path`` (a name resolves under the first dat folder), loaded as the same class.
 
         ``run=False`` leaves ``run/`` behind, which changes nothing about the copy's hash. An existing target raises
-        ``Exception``. The copy is not indexed until it is saved.
+        ``Exception``. The copy is not indexed until it is saved; a copy of a sealed dat carries its standing, so it is
+        sealed too, never saved, never run and never indexed.
         """
         manager = self._world()
         new_path_ = manager._resolve_path(new_path)
