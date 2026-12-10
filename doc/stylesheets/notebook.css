@@ -1,0 +1,10 @@
+/* The notebook pages (mkdocs-jupyter). On a phone the "In [n]:" and "Out[n]:" prompts take a fixed column beside
+   every cell; hidden below the theme's tablet breakpoint so code and output get the full width. The selectors
+   outrank the notebook's own inline rules, which come later in the page. */
+
+@media screen and (max-width: 44.9375em) {
+  .jupyter-wrapper .jp-Notebook .jp-CodeCell .jp-Cell-inputWrapper .jp-InputPrompt,
+  .jupyter-wrapper .jp-Notebook .jp-OutputArea-child .jp-OutputPrompt {
+    display: none;
+  }
+}
