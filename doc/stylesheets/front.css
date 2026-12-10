@@ -1,15 +1,5 @@
-/* The front page (doc/index.md): hero, buttons, three question cards, the two terms, the facts and the nav line.
+/* The front page (doc/index.md): hero, buttons, three question cards, the figure, the facts and the nav line.
    Colors come from the theme's variables, so a dark palette, if one is added, needs nothing here. */
-
-/* the page's H1 repeats the name the header bar already shows: kept for screen readers, not drawn */
-.md-content__inner:has(.front-hero) > h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 
 .front-hero {
   text-align: center;
@@ -38,10 +28,9 @@
 }
 
 .front-terms {
-  text-align: center;
   font-size: 0.85rem;
   max-width: 34rem;
-  margin: 0 auto 1.5rem;
+  margin: 0 auto 1.2rem;
   color: var(--md-default-fg-color--light);
 }
 
@@ -70,6 +59,20 @@
 .front-card-q {
   font-weight: 700;
   color: var(--md-primary-fg-color);
+}
+
+.front-figure {
+  text-align: center;
+  margin: 0 0 1.5rem;
+}
+
+/* the figure is drawn on white; a panel keeps it readable on a dark background */
+.front-figure img {
+  width: 100%;
+  max-width: 52rem;
+  background: #fff;
+  border-radius: 0.3rem;
+  padding: 0.4rem;
 }
 
 .front-facts {
