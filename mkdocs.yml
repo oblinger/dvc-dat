@@ -15,6 +15,7 @@ theme:
 # the front page's hero, buttons and cards (doc/index.md)
 extra_css:
   - stylesheets/front.css
+  - stylesheets/notebook.css
 
 nav:
   - Overview: index.md
