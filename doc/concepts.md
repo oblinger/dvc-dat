@@ -105,7 +105,9 @@ replaced each time it runs). Its results hold the execution: `dat.run_at`,
 dirty flag of the git checkout holding the code's source, blind to paths its
 `.gitattributes` marks `dat-noncode`; nothing outside a checkout), `dat.run_rev` (on a ledger, the `<ledger>@<rev>` it ran against) and `dat.content`, the `dat.sha256` the run sealed. Its `work/` is
 the run's scratch, and the working directory while the code runs: a file the
-code writes without naming a place lands there. `dat.run` is the sub-dat
+code writes without naming a place lands there. The working directory belongs
+to the whole process, so one process runs one dat at a time: running dats in
+several threads of one process is not supported. `dat.run` is the sub-dat
 (`None` for a dat filled by hand).
 
 The run is **not content**. `dat.sha256` leaves `run/` out, as it leaves out
@@ -296,7 +298,10 @@ A file lands at `<art_folder>/<name>/<basename>`, a folder's contents at
 `<art_folder>/<name>/` (`sha256/<hex>/` with no name). **Bytes already stored
 are not stored again**: saving them under a new name adds that name as a
 second key and copies nothing; the same hash with a different byte size is
-refused. `load_path(name)` returns the payload's path — or a dat's folder —
+refused. The stored bytes keep one type and one file name: a second name
+saved with no type takes the first save's type and payload file name, so a
+load of it hands the payload to that type rather than returning a `Path`.
+`load_path(name)` returns the payload's path — or a dat's folder —
 and builds nothing, recorded like a `load`.
 
 **One namespace, one index.** Dats and artifacts share one namespace: a name
