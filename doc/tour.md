@@ -39,6 +39,55 @@ An agent edits a few lines of code, then needs the differential outcome, propaga
 
 Together they make re-execution local: only what a change touches runs again, up to a thousand times faster than rerunning from scratch.
 
+## One worked example
+
+Three stages over a year of weather for three cities, each an ordinary function with one decorator:
+
+```python
+@dat.fn
+def daily_comfort(rev, *, city):                  # score each day
+    weather = rev.load(f"weather/{city}")
+    ...
+
+@dat.fn
+def city_comfort(rev, *, city, start, end):       # count a city's comfortable days
+    days = rev.run("mnt.comfort.stages.daily_comfort", city=city)
+    ...
+```
+
+A third, `comfort_report` in `report.py`, picks the most comfortable cities. Asked for the report, everything runs once:
+
+```python
+report = L.at().reduce(REPORT, over=cities, start="2026-06-01", end="2026-09-01")
+# → {'comfortable': '213/1095 days', 'top': ['Austin', 'Boston']}
+# ran: {'daily_comfort': 3, 'city_comfort': 3, 'comfort_report': 1}
+```
+
+Edit one line of `report.py` (the top two cities become the top one), commit, ask again. Only the report reruns:
+
+```python
+# ran: {'daily_comfort': 0, 'city_comfort': 0, 'comfort_report': 1}
+```
+
+Add a fourth city. Only its stages run, and the report extends the old one rather than rebuilding it:
+
+```python
+# ran: {'daily_comfort': 1, 'city_comfort': 1, 'comfort_report': 1}
+```
+
+A stage that declares `path` gets a folder. Whatever it writes there, logs included, is stored and tracked with its result and comes back as a folder:
+
+```python
+@dat.fn
+def train(rev, *, game, path: Path):
+    (path / "train.log").write_text(...)
+    return Dat(path)
+
+rev.run("mnt.demo.train", game="G1").path / "train.log"
+```
+
+The full run: [ETL pipelines](DAT%20Demos/demo-etl.ipynb).
+
 ## One call, end to end
 
 1. A `@dat.fn` function is called with its keys.
