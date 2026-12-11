@@ -353,11 +353,19 @@ def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
 
 
 # --- follow-ups: the hash folder's stamp, OS droppings, a folder judged by its whole tree ------------
-def _stored_value(tmp_path):
-    """`_stored`, its manifest stored too, as a sealed dat's is: ``(store, files, h)``."""
+def _stored_value(tmp_path, extra=None):
+    """`_stored`, its manifest stored too, as a sealed dat's is: ``(store, files, h)``; ``extra``, ``{relpath:
+    bytes}``, more files in the value."""
     from dvc_dat.ledger.codec import canonical, sha256
+    from dvc_dat.ledger.store import file_sha
 
     store, files = _stored(tmp_path)
+    for rel, data in (extra or {}).items():
+        f = tmp_path / "extra" / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+        files[rel] = file_sha(f)
+        store.put_path(f, files[rel])
     data = canonical({"files": files}).encode()
     h = sha256(data)
     (tmp_path / "manifest.json").write_bytes(data)
@@ -479,6 +487,113 @@ def test_materialise_at_an_absolute_path_replaces_a_legacy_folder_only_when_it_i
     (dest / "_spec_.yaml").write_bytes(store.path(files["_spec_.yaml"]).read_bytes())    # now the value h, whole
     Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
     assert sorted(p.name for p in dest.iterdir()) == ["_spec_.yaml"]
+
+
+# --- second review: concurrent first loads, partial placements, leftovers ------------------------------
+_LOAD = """
+import json, sys, time
+from pathlib import Path
+from dvc_dat import Dat
+from dvc_dat.ledger.store import ArtStore
+root, h, files, start = json.loads(sys.argv[1])
+while time.time() < start:
+    pass
+try:
+    Dat._materialise(h, files, ArtStore(Path(root) / "art"))
+    print("OK")
+except BaseException as e:
+    print(type(e).__name__, e)
+"""
+
+
+@pytest.mark.parametrize("mode", ["link", "edited"])
+def test_concurrent_first_loads_of_an_unstamped_hash_folder_all_succeed(tmp_path, mode):
+    import json
+    import os
+    import subprocess
+    import sys
+    import time
+
+    store, files, h = _stored_value(tmp_path, {f"f{i:02d}.bin": os.urandom(200_000) for i in range(30)})
+    dest = _unstamped_hash_folder(store, h, files, link=mode == "link")
+    if mode == "edited":
+        (dest / "out.txt").unlink()
+        (dest / "out.txt").write_text("EDITED\n")
+    arg = json.dumps([str(tmp_path), h, files, time.time() + 3.0])
+    procs = [subprocess.Popen([sys.executable, "-c", _LOAD, arg], stdout=subprocess.PIPE, text=True)
+             for _ in range(6)]
+    got = [p.communicate(timeout=60)[0].strip() for p in procs]
+    assert got == ["OK"] * 6
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+    assert sorted(p.name for p in store.dats.iterdir()) == [h[:16]]
+
+
+def test_a_same_hash_rerun_refills_a_placed_file_the_user_deleted(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    (dest / "out.txt").unlink()
+    Dat._materialise(h, files, store, str(dest))
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+
+
+def test_a_rerun_completes_an_absolute_placement_that_was_killed(tmp_path, monkeypatch):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    real, n = type(store).get_to, []
+
+    def dies(self, fh, p):
+        if n:
+            raise KeyboardInterrupt("killed mid-placement")
+        n.append(p)
+        return real(self, fh, p)
+    monkeypatch.setattr(type(store), "get_to", dies)
+    with pytest.raises(KeyboardInterrupt):
+        Dat._materialise(h, files, store, str(dest))
+    monkeypatch.setattr(type(store), "get_to", real)
+    Dat._materialise(h, files, store, str(dest))
+    assert sorted(p.name for p in dest.iterdir()) == sorted(files)
+
+
+def test_a_legacy_absolute_folder_of_a_value_holding_a_ds_store_is_re_pointed(tmp_path):
+    import os
+
+    store, files, h = _stored_value(tmp_path, {".DS_Store": b"\0Bud1"})
+    dest = tmp_path / "legacy"
+    dest.mkdir()
+    for rel, fh in files.items():
+        os.link(store.path(fh), dest / rel)
+    Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
+    assert sorted(p.name for p in dest.iterdir()) == ["_spec_.yaml"]
+
+
+def test_a_killed_placements_temp_file_does_not_stay(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    unnamed = Dat._materialise(h, files, store)
+    (unnamed / "out.txt.tmp-deadbeef").write_text("partial")
+    assert "out.txt.tmp-deadbeef" not in [p.name for p in Dat._materialise(h, files, store).iterdir()]
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    (dest / "out.txt.tmp-0a1b2c3d").write_text("partial")
+    assert sorted(p.name for p in Dat._materialise(h, files, store, str(dest)).iterdir()) == sorted(files)
+
+
+def test_an_unstamped_hash_folder_of_strays_is_never_served_with_them(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = store.dats / h[:16]
+    dest.mkdir(parents=True)
+    (dest / "evil.py").write_text("x")
+    assert sorted(p.name for p in Dat._materialise(h, files, store).iterdir()) == sorted(files)
+
+
+def test_a_symlinked_absolute_path_is_refused_naming_the_symlink(tmp_path):
+    import os
+
+    store, files, h = _stored_value(tmp_path)
+    (tmp_path / "bigdrive").mkdir()
+    os.symlink(str(tmp_path / "bigdrive"), str(tmp_path / "out"))
+    with pytest.raises(FileExistsError, match="is a symlink"):
+        Dat._materialise(h, files, store, str(tmp_path / "out"))
 
 
 # --- follow-ups: the claim -----------------------------------------------------------------------
