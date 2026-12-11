@@ -431,7 +431,7 @@ def test_a_same_hash_reload_ignores_os_droppings(tmp_path):
     assert (Dat._materialise(h, files, store) / "out.txt").stat().st_ino == inode     # not rebuilt
 
 
-@pytest.mark.parametrize("rel", ["notes.txt", "__pycache__/notes.txt", "sub/.DS_Store"])
+@pytest.mark.parametrize("rel", ["notes.txt", "__pycache__/notes.txt", "sub/.DS_Store", "sub/__pycache__/m.pyc"])
 def test_a_users_file_beside_droppings_is_still_refused(tmp_path, rel):
     store, files, h = _stored_value(tmp_path)
     dest = tmp_path / "alias"

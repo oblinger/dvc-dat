@@ -2581,7 +2581,7 @@ def _only_stored_bytes(dest: Path, store: Any) -> bool:
         return False
     rows = store.stamps(dest)
     found: Dict[str, Path] = {}
-    walked, needed = set(), set()
+    walked, needed, caches = set(), set(), set()
     for root, dirs, names in os.walk(dest):
         rel_root = Path(root).relative_to(dest).as_posix()
         for d in dirs:
@@ -2598,7 +2598,7 @@ def _only_stored_bytes(dest: Path, store: Any) -> bool:
             rel = p.relative_to(dest).as_posix()
             if _dropping(rel) and rel not in rows:
                 if os.path.basename(rel_root) == "__pycache__":
-                    needed.add(rel_root)
+                    caches.add(rel_root)
                 continue
             found[rel] = p
             needed.add(rel_root)
@@ -2606,6 +2606,7 @@ def _only_stored_bytes(dest: Path, store: Any) -> bool:
         while rel not in (".", ""):
             rel = os.path.dirname(rel) or "."
             needed.add(rel)
+    needed |= {c for c in caches if (os.path.dirname(c) or ".") in needed}   # a placed folder's `__pycache__`
     if walked - needed - {"."}:         # a folder of the user's: empty, or holding only droppings
         return False
     if not found:
