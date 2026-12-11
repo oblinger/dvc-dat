@@ -39,13 +39,6 @@ An agent edits a few lines of code, then needs the differential outcome, propaga
 
 Together they make re-execution local: only what a change touches runs again, up to a thousand times faster than rerunning from scratch.
 
-### 3. Rerun at the result's own commit, and report what happened
-
-- **Problem.** A stored result does not show it can be made again. Its commit may be gone: a squash-merge with the branch deleted leaves it unreachable, and garbage collection removes it.
-- **Choice.** `pin(value)` tags the value's commit `dat/<commit12>` and pushes the tag before returning. `rerun(value)` checks that tag out, runs the function in a fresh interpreter over the revision the value read, and compares hashes. The outcome is `reproduced`, or a difference judged by the function's claim: under `@dat.fn(reproducible="exact")`, `differed-deterministic`, which `pin(value, rerun=True)` raises; with no claim, `differed-nondeterministic`, reported only.
-- **Rejected: rerunning at the current checkout.** That asks whether today's code agrees, and lets present code hide a change. The rerun uses only what the value names: its commit and its revision.
-- **Code.** [`ledger/pin.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/pin.py); the claim in [`ledger/claim.py`](https://github.com/oblinger/dvc-dat/blob/main/dvc_dat/ledger/claim.py).
-
 ## One call, end to end
 
 1. A `@dat.fn` function is called with its keys.
