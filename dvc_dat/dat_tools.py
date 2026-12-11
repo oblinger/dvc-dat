@@ -39,6 +39,7 @@ def _pandas() -> Any:
 Points = List[Dict[str, Any]]
 PointFn = Callable[[Dat], Any]
 _INDICIES = "indicies"   # Temp key used to store the indicies in cube points
+_CONTAINER = "container"   # The index naming the container a point's dat sits in
 
 SOURCE = "source"
 METRICS = "metrics"
@@ -294,6 +295,9 @@ class Cube(object):
     - a dict, which is added to the cube as a data point.
     - a list of dicts, which are all added to the cube as a points.
     ==> Index keys are added to each dict to indicate which dat it came from.
+    A point from a dat inside a container also gets a `container` index: the path
+    name of the nearest container holding that dat, so points from sibling containers
+    with same-named dats stay apart. A cube over plain dats has no such column.
     """
     @staticmethod
     def from_df(df: DataFrame):
@@ -334,7 +338,8 @@ class Cube(object):
             dats = source.get_dats()            # every dat below it, a nested container's own dats included
             inner = [d.get_path() for d in dats if isinstance(d, DatContainer)]
             own = [d for d in dats if not any(d.get_path().startswith(c.rstrip(os.sep) + os.sep) for c in inner)]
-            self._add_dats(own, source.get_path_name(), indicies)    # a nested container adds its own
+            in_container = {**indicies, _CONTAINER: source.get_path_name()}    # the nearest container wins
+            self._add_dats(own, source.get_path_name(), in_container)    # a nested container adds its own
         elif isinstance(source, Dat):
             the_point, points = {}, []
             for fn in self.point_fns:

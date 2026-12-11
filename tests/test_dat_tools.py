@@ -189,12 +189,12 @@ class TestMetricsMatrix:
     def test_dat_report(self, df_sales):
         df = Dat.manager.run("rpt.simple")
         # print(df.shape)
-        assert df.shape == (48, 6), "Couldn't create metrics matrix"
+        assert df.shape == (48, 7), "Couldn't create metrics matrix"  # a container: + `container`
 
     def test_default_report(self, df_sales):
         df = Dat.manager.run("rpt")
         print(df.shape)
-        assert df.shape == (48, 6), "Couldn't create metrics matrix"
+        assert df.shape == (48, 7), "Couldn't create metrics matrix"  # a container: + `container`
 
     def test_my_test(self, df_sales):
         df = Dat.manager.run("rpt.my_test")
@@ -204,7 +204,7 @@ class TestMetricsMatrix:
     def test_fully_manual(self, df_sales):
         df = Dat.manager.run("rpt.fully_manual")
         print(df.shape)
-        assert df.shape == (48, 6), "Couldn't create metrics matrix"
+        assert df.shape == (48, 7), "Couldn't create metrics matrix"  # a container: + `container`
 
 
 class TestCommands:
