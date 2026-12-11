@@ -440,6 +440,25 @@ def _write_run(run: "Dat") -> None:
     run._written = _standing_of(run.get_spec(), results)
 
 
+def _refuse_half_made(path: str) -> None:
+    """`target_exists: use` returns only a finished dat: `ValueError` naming `path` when its folder holds no spec
+    (claimed by a create still writing it, or one that died), or a `run/` whose record has no `dat.run_time` (a run
+    that did not finish, or one still running). A dat with no `run/` was made without being run, and is finished."""
+    if not (os.path.exists(os.path.join(path, SPEC_YAML)) or os.path.exists(os.path.join(path, SPEC_JSON))):
+        state = "has no spec"
+    else:
+        record = os.path.join(path, RUN_FOLDER, RESULT_YAML)
+        if not os.path.isdir(os.path.join(path, RUN_FOLDER)):
+            return
+        results = yaml.safe_load(Path(record).read_text()) if os.path.exists(record) else None
+        if Dat.get(results if isinstance(results, dict) else {}, DAT_RUN_TIME, None) is not None:
+            return
+        state = "has a run that never finished"
+    raise ValueError(f"dat.target_exists use: {path!r} is half-made (it {state}): a run that did not finish, or "
+                     "one another process is still making. Delete the folder, or replace it with "
+                     "target_exists: overwrite (increment makes a new one beside it)")
+
+
 _NO_ARG = NO_DEFAULT
 
 
@@ -653,7 +672,8 @@ class DatManager:
         they reach `dat.kwargs` as given, `${` and all (`spec` and `path` are this call's own names,
         never keywords). The folder is `path` if given, else the spec's `dat.name` template, else
         `anonymous/Dat${unique:}`, under the first dat folder; `dat.target_exists` says what happens when the folder is
-        already there -- `FileExistsError` by default, and `use` returns the dat already there. Every `${…}` in the
+        already there -- `FileExistsError` by default, and `use` returns the dat already there, once it is finished: a
+        half-made one (no spec yet, or a `run/` with no `dat.run_time`) is `ValueError` naming its path. Every `${…}` in the
         spec is resolved here, once, with the same moment and count the folder got (doc/expand.md): `${batch}` a node
         of the merged spec, `${ns:a.b}` a namespace name, `${now:%Y}`, `${unique:}`, `${cwd:}` the built-ins.
         `dat.preds` (a mapping) is resolved with the rest, and each value must come out a string, number or bool:
@@ -712,6 +732,7 @@ class DatManager:
             raise
         parents = claims.pop(expanded_path, (me, []))[1]
         if skip_execution:
+            _refuse_half_made(expanded_path)
             return self.load(expanded_path), True
         try:
             return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False

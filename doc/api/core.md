@@ -63,7 +63,7 @@ A dat's `_spec_.yaml` is the whole recipe, written once at create and never rewr
 | `target_exists` | When the folder exists |
 | --- | --- |
 | `error` (default) | `FileExistsError` |
-| `use` | Return the existing dat, unrun |
+| `use` | Return the existing dat, unrun; a half-made one (no spec yet, or a run that never finished) is `ValueError` |
 | `overwrite` | Delete it and create afresh; refused on `${cwd:}` |
 | `increment` | Count up `_2`, `_3`, … until free |
 
