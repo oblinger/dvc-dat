@@ -158,3 +158,9 @@ def test_a_multirun_dry_run_prints_one_line_per_point(project, capsys):
     pytest.importorskip("hydra")                                # a sweep is Hydra's grammar
     code, out, _ = x(project, "mnt.proj.work.double", "n=1,2,3", "-m", "--dry-run", capsys=capsys)
     assert code == 0 and out.splitlines() == [f"rev.run('mnt.proj.work.double', n={n})" for n in (1, 2, 3)]
+
+
+def test_a_dry_run_refuses_a_dat_run_functions_key_named_like_a_run_option(project, capsys, runs):
+    (project / "fns" / "plain.py").write_text("def go(dat, clean=False):\n    dat.save()\n")
+    code, out, err = x(project, "mnt.proj.plain.go", "clean=true", "--dry-run", capsys=capsys)
+    assert code == 1 and "cannot be named clean" in err and out == "" and runs == []

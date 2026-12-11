@@ -507,6 +507,10 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
             keys.update({o.key: o.value for o in point})
         elif point or is_file:
             run_target = apply_overrides(spec, point)
+        clash = sorted(set(keys) & set(_RUN_OPTIONS))
+        if clash and not ledger_fn:         # before `--dry-run`, which shows only a call that would run
+            return _fail(f"{target!r} runs as a dat, whose keys cannot be named {', '.join(clash)}: "
+                         "rev.run takes those names as its own options")
         if "dry-run" in flags:
             shown = ([repr(run_target) if not isinstance(run_target, dict) else repr(target)]
                      + [f"{k}={v!r}" for k, v in keys.items()])
@@ -521,10 +525,6 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
                         raise
                     return _fail(f"cannot resolve {target!r}: {_message(e)}")
             continue
-        clash = sorted(set(keys) & set(_RUN_OPTIONS))
-        if clash and not ledger_fn:
-            return _fail(f"{target!r} runs as a dat, whose keys cannot be named {', '.join(clash)}: "
-                         "rev.run takes those names as its own options")
         passed = {"kwargs": keys} if ledger_fn else keys
         try:
             hit = rev.run(run_target, seal="get", path=alias, **passed)
