@@ -21,28 +21,25 @@ description: "dvc-dat in ten minutes: five design decisions and what each was ch
 
 **Ledger** is an append-only database of Python objects, on Datomic's model, that also records detailed provenance: the code, inputs and data state behind every result. That allows careful comparisons across related Python executions.
 
-## Design decisions
+## Design goals
 
-### 1. Build a Python-native layer using relevant open-source tools
+### 1. A minimalist, Python-native layer over best-in-class open-source tools
 
-- **Git** integration is used to pin computation to the exact code it run.
+- **Git** integration is used to pin computation to the exact code it ran.
 - **Cloud buckets** provide artifact persistence, transparently across clouds.
 - **Postgres/SQL** holds append-only functional data in graph-based triples format.
 - **Fits inside data and orchestration tools** such as DVC, MLflow, Airflow and Slurm: a dat is an ordinary file-folder and a `@dat.fn` an ordinary Python function, so those tools version, log and schedule them as they would anything else. One decorator; no server, no pipeline language.
 
-### 2. Data and computation, functionally fused
+### 2. Agentic code optimization
 
-Every stored value is the result of a function, and is kept with that function: its keys, every value it read, and the code it ran, identified by the bytes of each module loaded rather than by a commit id, so an uncommitted edit still counts. A dat carries its own recipe the same way. Provenance comes in layers (code, inputs, the data state they were read at), and each layer is recorded, not reconstructed. A function runs in a fresh worker that refuses any read the ledger could not record; that is provenance tracking, not a security boundary.
+An agent edits a few lines of code, then needs the differential outcome, propagated efficiently through Python re-execution across a large dataset. Two pieces deliver that:
 
-### 3. An append-only, Datomic-like functional database
+- **Functionally defined persistent artifacts** ([using the Dat class](api/core.md)). Each result is stored with the function, code and inputs that made it, so a changed line invalidates exactly what depended on it.
+- **An append-only, Datomic-like database** ([using the ledger](api/ledger.md)). Every revision is a complete snapshot, so an old result and a new one are rerun and compared against the same state.
 
-Facts are appended, never overwritten, so every revision is a snapshot of the whole database, not just of the fact that changed: `ledger.at(3)` is the entire state as it stood at revision 3, and `ledger.at("2026-02-01")` as it stood on that date.
+Together they make re-execution local: only what a change touches runs again, up to a thousand times faster than rerunning from scratch.
 
-### 4. Localized re-execution
-
-Together, 2 and 3 make re-execution local. A call seen before is answered from the ledger if everything it recorded still holds: its modules re-hashed now, each input as it stood at the revision asked. Change a handful of source lines, and only what depended on them runs again, against exactly the state it read before. A cache keyed on arguments or file timestamps, as `make` does, would miss an edited module or a corrected input row and answer wrongly without a word. For code analysis and automated research, this is up to a thousand times faster than rerunning from scratch.
-
-### 5. Rerun at the result's own commit, and report what happened
+### 3. Rerun at the result's own commit, and report what happened
 
 - **Problem.** A stored result does not show it can be made again. Its commit may be gone: a squash-merge with the branch deleted leaves it unreachable, and garbage collection removes it.
 - **Choice.** `pin(value)` tags the value's commit `dat/<commit12>` and pushes the tag before returning. `rerun(value)` checks that tag out, runs the function in a fresh interpreter over the revision the value read, and compares hashes. The outcome is `reproduced`, or a difference judged by the function's claim: under `@dat.fn(reproducible="exact")`, `differed-deterministic`, which `pin(value, rerun=True)` raises; with no claim, `differed-nondeterministic`, reported only.
