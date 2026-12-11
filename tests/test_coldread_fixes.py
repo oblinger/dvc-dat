@@ -511,3 +511,25 @@ def test_a_place_override_that_raises_leaves_no_claimed_folder(tmp_path):
     with pytest.raises(RuntimeError):
         m.create({"dat": {"name": "runs/a/b"}, "v": 1})
     assert sorted(p.name for p in data.iterdir()) == ["runs"] and list((data / "runs").iterdir()) == []
+
+
+@pytest.mark.parametrize("target_exists", ["error", "use", "overwrite"])
+def test_create_at_a_name_that_is_a_file_is_refused(world, tmp_path, target_exists):
+    import signal
+
+    (tmp_path / "data" / "r").write_text("a regular file")
+
+    class Looping(BaseException):           # not an OSError, which the loop may swallow
+        pass
+
+    def stuck(*_a):
+        raise Looping("create is looping")
+    old = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(5)
+    try:
+        with pytest.raises(FileExistsError):
+            world.create({"dat": {"name": "r/", "target_exists": target_exists}, "v": 1})
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+    assert (tmp_path / "data" / "r").read_text() == "a regular file"

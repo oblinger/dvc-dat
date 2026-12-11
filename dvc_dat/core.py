@@ -1572,9 +1572,9 @@ class DatManager:
                     os.mkdir(leaf)
                     self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = (threading.get_ident(), made)
                 except FileExistsError:
-                    if os.path.exists(leaf) or not os.path.islink(leaf):
+                    if os.path.isdir(leaf) or not os.path.lexists(leaf):
                         continue                # made by another creator a moment ago (and gone again): settled again
-                    raise                       # a dangling symlink stands there
+                    raise FileExistsError(f"DAT: Create failed, {leaf!r} exists and is not a folder") from None
                 return expanded_path, False, count
             elif target_exists == "use":
                 return expanded_path, True, count
