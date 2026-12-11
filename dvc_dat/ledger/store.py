@@ -411,6 +411,28 @@ class ArtStore:
         tmp.write_text(json.dumps({"path": os.path.abspath(dest), "files": rows}, sort_keys=True))
         os.replace(tmp, out)
 
+    def _stamp_pending(self, dest: Path, files: Dict[str, str]) -> None:
+        """Record, before ``dest`` is filled, the files about to be placed there, each row its hash alone: a placement
+        killed midway is then recognised as this store's (:meth:`stamps` returns these rows, which no file stands as,
+        so each is re-hashed)."""
+        out = self._stamp_path(dest)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(f"{out.name}.tmp-{uuid.uuid4().hex[:8]}")
+        tmp.write_text(json.dumps({"path": os.path.abspath(dest), "files": {r: [h] for r, h in sorted(files.items())}},
+                                  sort_keys=True))
+        os.replace(tmp, out)
+
+    @contextmanager
+    def _placing(self, dest: Path) -> Iterator[None]:
+        """Hold, against other processes on this machine, the right to check, place and replace the folder ``dest``
+        (a lock file beside its stamp); without ``fcntl`` nothing is held."""
+        lock = self._stamp_path(dest).with_suffix(".lock")
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        with open(lock, "a") as f:
+            if fcntl is not None:
+                fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
     def stamps(self, dest: Path) -> Dict[str, List[Any]]:
         """The rows :meth:`stamp` last recorded for ``dest``, ``{relpath: [sha256, inode, size, mtime, ctime]}``;
         ``{}`` with no stamp."""

@@ -313,7 +313,7 @@ def test_a_sealed_dats_run_refusal_does_not_recommend_a_copy(world):
 def test_materialise_re_places_an_unstamped_folder_an_older_release_left(tmp_path, mode):
     import os
 
-    store, files = _stored(tmp_path)
+    store, files, _h = _stored_value(tmp_path)                # a value a release placed: its manifest is stored
     dest = tmp_path / f"legacy-{mode}"
     dest.mkdir()
     for rel, h in files.items():                    # as 3.2.0 left it: hardlinks to the blobs (or copies), no stamp
@@ -350,3 +350,301 @@ def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     again = Dat._materialise("cd" * 32, files, store)
     assert sorted(p.name for p in again.iterdir()) == ["_spec_.yaml", "out.txt"]
     assert (again / "out.txt").read_text() == "sealed bytes\n"
+
+
+# --- follow-ups: the hash folder's stamp, OS droppings, a folder judged by its whole tree ------------
+def _stored_value(tmp_path, extra=None):
+    """`_stored`, its manifest stored too, as a sealed dat's is: ``(store, files, h)``; ``extra``, ``{relpath:
+    bytes}``, more files in the value."""
+    from dvc_dat.ledger.codec import canonical, sha256
+    from dvc_dat.ledger.store import file_sha
+
+    store, files = _stored(tmp_path)
+    for rel, data in (extra or {}).items():
+        f = tmp_path / "extra" / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(data)
+        files[rel] = file_sha(f)
+        store.put_path(f, files[rel])
+    data = canonical({"files": files}).encode()
+    h = sha256(data)
+    (tmp_path / "manifest.json").write_bytes(data)
+    store.put_path(tmp_path / "manifest.json", h)
+    return store, files, h
+
+
+def _unstamped_hash_folder(store, h, files, *, link=False):
+    """`<art>/dats/<16 hex>/` as a release before stamps left it: the blobs' bytes, no stamp."""
+    import os
+
+    dest = store.dats / h[:16]
+    dest.mkdir(parents=True)
+    for rel, fh in files.items():
+        if link:
+            os.link(store.path(fh), dest / rel)
+        else:
+            (dest / rel).write_bytes(store.path(fh).read_bytes())
+    return dest
+
+
+def test_unnamed_materialise_never_stamps_an_edit_it_did_not_place(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = _unstamped_hash_folder(store, h, files)
+    (dest / "out.txt").write_text("EDITED\n")
+    (dest / "_spec_.yaml").unlink()                          # one file missing: filled in, the edit beside it
+    again = Dat._materialise(h, files, store)
+    assert (again / "out.txt").read_text() == "sealed bytes\n"
+    assert (Dat._materialise(h, files, store) / "out.txt").read_text() == "sealed bytes\n"
+
+
+@pytest.mark.parametrize("link", [False, True])
+def test_unnamed_materialise_checks_an_unstamped_folder_once(tmp_path, link):
+    import os
+
+    store, files, h = _stored_value(tmp_path)
+    dest = _unstamped_hash_folder(store, h, files, link=link)
+    (dest / "out.txt").unlink()
+    (dest / "out.txt").write_text("EDITED, nothing missing\n")
+    Dat._materialise(h, files, store)
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+    assert set(store.stamps(dest)) == set(files)             # checked, then stamped
+    assert not any(os.path.samefile(dest / rel, store.path(fh)) for rel, fh in files.items())
+
+
+def test_unnamed_materialise_stamps_an_unstamped_folder_it_finds_whole(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = _unstamped_hash_folder(store, h, files)
+    inode = (dest / "out.txt").stat().st_ino
+    Dat._materialise(h, files, store)
+    assert (dest / "out.txt").stat().st_ino == inode and set(store.stamps(dest)) == set(files)
+
+
+def _droppings(dest):
+    (dest / ".DS_Store").write_bytes(b"\0Bud1")
+    (dest / "__pycache__").mkdir()
+    (dest / "__pycache__" / "mod.cpython-311.pyc").write_bytes(b"\x0d\x0d")
+
+
+def test_a_same_hash_reload_ignores_os_droppings(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    _droppings(dest)
+    inode = (dest / "out.txt").stat().st_ino
+    Dat._materialise(h, files, store, str(dest))             # the same run again
+    assert (dest / "out.txt").stat().st_ino == inode
+    unnamed = Dat._materialise(h, files, store)
+    _droppings(unnamed)
+    inode = (unnamed / "out.txt").stat().st_ino
+    assert (Dat._materialise(h, files, store) / "out.txt").stat().st_ino == inode     # not rebuilt
+
+
+@pytest.mark.parametrize("rel", ["notes.txt", "__pycache__/notes.txt", "sub/.DS_Store", "sub/__pycache__/m.pyc"])
+def test_a_users_file_beside_droppings_is_still_refused(tmp_path, rel):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    _droppings(dest)
+    (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+    (dest / rel).write_text("mine\n")
+    with pytest.raises(FileExistsError):
+        Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))   # re-pointed
+    assert (dest / rel).read_text() == "mine\n"
+
+
+def test_materialise_at_an_absolute_path_keeps_a_folder_of_empty_files_and_links(tmp_path):
+    import os
+
+    store, files, h = _stored_value(tmp_path)
+    (tmp_path / "empty").write_bytes(b"")
+    from dvc_dat.ledger.store import file_sha
+    store.put_path(tmp_path / "empty", file_sha(tmp_path / "empty"))     # the store holds the empty blob
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    for case in ("files", "dir", "link"):
+        mine = tmp_path / f"mine-{case}"
+        mine.mkdir()
+        if case == "files":
+            (mine / "todo.txt").write_bytes(b"")
+            (mine / "later.txt").write_bytes(b"")
+        elif case == "dir":
+            (mine / "drafts" / "2026").mkdir(parents=True)
+        else:
+            os.symlink(str(elsewhere), str(mine / "photos"))
+        before = sorted(p.relative_to(mine).as_posix() for p in mine.rglob("*"))
+        with pytest.raises(FileExistsError):
+            Dat._materialise(h, files, store, str(mine))
+        assert sorted(p.relative_to(mine).as_posix() for p in mine.rglob("*")) == before, case
+
+
+def test_materialise_at_an_absolute_path_replaces_a_legacy_folder_only_when_it_is_a_stored_value(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "legacy"
+    dest.mkdir()
+    (dest / "out.txt").write_bytes(store.path(files["out.txt"]).read_bytes())   # a stored file, under a name of
+    with pytest.raises(FileExistsError):                                       # no stored value: the user's
+        Dat._materialise(h, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
+    (dest / "_spec_.yaml").write_bytes(store.path(files["_spec_.yaml"]).read_bytes())    # now the value h, whole
+    Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
+    assert sorted(p.name for p in dest.iterdir()) == ["_spec_.yaml"]
+
+
+# --- second review: concurrent first loads, partial placements, leftovers ------------------------------
+_LOAD = """
+import json, sys, time
+from pathlib import Path
+from dvc_dat import Dat
+from dvc_dat.ledger.store import ArtStore
+root, h, files, start = json.loads(sys.argv[1])
+while time.time() < start:
+    pass
+try:
+    Dat._materialise(h, files, ArtStore(Path(root) / "art"))
+    print("OK")
+except BaseException as e:
+    print(type(e).__name__, e)
+"""
+
+
+@pytest.mark.parametrize("mode", ["link", "edited"])
+def test_concurrent_first_loads_of_an_unstamped_hash_folder_all_succeed(tmp_path, mode):
+    import json
+    import os
+    import subprocess
+    import sys
+    import time
+
+    store, files, h = _stored_value(tmp_path, {f"f{i:02d}.bin": os.urandom(200_000) for i in range(30)})
+    dest = _unstamped_hash_folder(store, h, files, link=mode == "link")
+    if mode == "edited":
+        (dest / "out.txt").unlink()
+        (dest / "out.txt").write_text("EDITED\n")
+    arg = json.dumps([str(tmp_path), h, files, time.time() + 3.0])
+    procs = [subprocess.Popen([sys.executable, "-c", _LOAD, arg], stdout=subprocess.PIPE, text=True)
+             for _ in range(6)]
+    got = [p.communicate(timeout=60)[0].strip() for p in procs]
+    assert got == ["OK"] * 6
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+    assert sorted(p.name for p in store.dats.iterdir()) == [h[:16]]
+
+
+def test_a_same_hash_rerun_refills_a_placed_file_the_user_deleted(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    (dest / "out.txt").unlink()
+    Dat._materialise(h, files, store, str(dest))
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+
+
+def test_a_rerun_completes_an_absolute_placement_that_was_killed(tmp_path, monkeypatch):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    real, n = type(store).get_to, []
+
+    def dies(self, fh, p):
+        if n:
+            raise KeyboardInterrupt("killed mid-placement")
+        n.append(p)
+        return real(self, fh, p)
+    monkeypatch.setattr(type(store), "get_to", dies)
+    with pytest.raises(KeyboardInterrupt):
+        Dat._materialise(h, files, store, str(dest))
+    monkeypatch.setattr(type(store), "get_to", real)
+    Dat._materialise(h, files, store, str(dest))
+    assert sorted(p.name for p in dest.iterdir()) == sorted(files)
+
+
+def test_a_legacy_absolute_folder_of_a_value_holding_a_ds_store_is_re_pointed(tmp_path):
+    import os
+
+    store, files, h = _stored_value(tmp_path, {".DS_Store": b"\0Bud1"})
+    dest = tmp_path / "legacy"
+    dest.mkdir()
+    for rel, fh in files.items():
+        os.link(store.path(fh), dest / rel)
+    Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
+    assert sorted(p.name for p in dest.iterdir()) == ["_spec_.yaml"]
+
+
+def test_a_killed_placements_temp_file_does_not_stay(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    unnamed = Dat._materialise(h, files, store)
+    (unnamed / "out.txt.tmp-deadbeef").write_text("partial")
+    assert "out.txt.tmp-deadbeef" not in [p.name for p in Dat._materialise(h, files, store).iterdir()]
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    (dest / "out.txt.tmp-0a1b2c3d").write_text("partial")
+    assert sorted(p.name for p in Dat._materialise(h, files, store, str(dest)).iterdir()) == sorted(files)
+
+
+def test_an_unstamped_hash_folder_of_strays_is_never_served_with_them(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = store.dats / h[:16]
+    dest.mkdir(parents=True)
+    (dest / "evil.py").write_text("x")
+    assert sorted(p.name for p in Dat._materialise(h, files, store).iterdir()) == sorted(files)
+
+
+def test_a_symlinked_absolute_path_is_refused_naming_the_symlink(tmp_path):
+    import os
+
+    store, files, h = _stored_value(tmp_path)
+    (tmp_path / "bigdrive").mkdir()
+    os.symlink(str(tmp_path / "bigdrive"), str(tmp_path / "out"))
+    with pytest.raises(FileExistsError, match="is a symlink"):
+        Dat._materialise(h, files, store, str(tmp_path / "out"))
+
+
+# --- follow-ups: the claim -----------------------------------------------------------------------
+def test_increment_whose_rival_claimed_and_dropped_the_folder_counts_on(world, monkeypatch, tmp_path):
+    import os
+
+    real, raced = os.mkdir, []
+
+    def mkdir(p, *a, **k):
+        if os.fspath(p).endswith(os.sep + "r") and not raced:      # a rival's claim, then its failed create's cleanup
+            raced.append(p)
+            raise FileExistsError(p)
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    d = world.create({"dat": {"name": "r", "target_exists": "increment"}, "v": 1})
+    assert raced and Path(d.get_path(), "_spec_.yaml").exists()
+
+
+def test_a_place_override_that_raises_leaves_no_claimed_folder(tmp_path):
+    from dvc_dat import DatManager, Namespace
+
+    class Picky(DatManager):
+        def _place(self, path_spec, name_at, **kw):
+            super()._place(path_spec, name_at, **kw)
+            raise RuntimeError("the project's own check failed")
+
+    data = tmp_path / "data"
+    (data / "runs").mkdir(parents=True)
+    m = Picky(dat_folders=[str(data)], art_folder=str(tmp_path / "art"), ns=Namespace())
+    with pytest.raises(RuntimeError):
+        m.create({"dat": {"name": "runs/a/b"}, "v": 1})
+    assert sorted(p.name for p in data.iterdir()) == ["runs"] and list((data / "runs").iterdir()) == []
+
+
+@pytest.mark.parametrize("target_exists", ["error", "use", "overwrite"])
+def test_create_at_a_name_that_is_a_file_is_refused(world, tmp_path, target_exists):
+    import signal
+
+    (tmp_path / "data" / "r").write_text("a regular file")
+
+    class Looping(BaseException):           # not an OSError, which the loop may swallow
+        pass
+
+    def stuck(*_a):
+        raise Looping("create is looping")
+    old = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(5)
+    try:
+        with pytest.raises(FileExistsError):
+            world.create({"dat": {"name": "r/", "target_exists": target_exists}, "v": 1})
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+    assert (tmp_path / "data" / "r").read_text() == "a regular file"
