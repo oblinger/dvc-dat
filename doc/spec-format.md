@@ -61,7 +61,7 @@ something else is an error — which is how a value YAML read as a flow mapping
 | `increment` | Count up (`_2`, `_3`, …) until the path is free |
 
 A template with `${unique:}` in its `dat.name` increments whether or not
-`increment` is set. `overwrite` is refused on `${cwd:}`, and deletes only inside a dat folder or the art folder: an absolute name (or a `..`) outside them with `overwrite` is `ValueError`, raised before anything is removed.
+`increment` is set. `overwrite` is refused on `${cwd:}`, and deletes only inside a dat folder or the art folder, never an artifact's folder or one holding an artifact: an absolute name (or a `..`) outside them with `overwrite` is `ValueError`, raised before anything is removed.
 
 ## Running a dat
 

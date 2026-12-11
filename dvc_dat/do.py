@@ -423,12 +423,10 @@ def _print_spec(namespace: Namespace, spec: Dict[str, Any]) -> None:
 
 
 def _config_file(config: Union[None, str, Path]) -> Optional[Path]:
-    """The `.datconfig.yaml` in force: `config` (a file or its folder), else the manager's."""
+    """The `.datconfig.yaml` in force: `config` (a file or its folder), else the file the manager was built from."""
     if config is None:
-        folder = getattr(Dat.manager, "_config_dir", None)
-        config = os.path.join(folder, DAT_CONFIG_FILE) if folder else None
-    if config is None:
-        return None
+        built_from = getattr(Dat.manager, "_config_file", None)
+        return Path(built_from) if built_from and os.path.isfile(built_from) else None
     path = Path(config)
     path = path if path.suffix in (".yaml", ".yml") else path / DAT_CONFIG_FILE
     return path if path.is_file() else None
@@ -451,6 +449,8 @@ def _ledger_of(config: Union[None, str, Path], *, namespace: bool = False) -> An
 
 
 RESERVED_RUN_KEYS = ("alias",)                # control options on a ledger run, never a key
+_RUN_OPTIONS = ("seal", "clean", "path")     # `Rev.run`'s own keywords: a ledger function gets its keys whole
+                                             # through `kwargs=`, so they never bind these; a dat's cannot be them
 
 
 def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags: set) -> int:
@@ -465,9 +465,13 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
     target, fixed = args[0], args[1:]
     if fixed:
         return _fail(f"a run through the ledger takes keywords only (KEY=VALUE); got {fixed!r}")
+    from .ledger.fn import Fn
+
     rev = ledger.at()
     spec: Any = None
+    obj: Any = None
     is_file = os.path.isfile(target) and target.endswith((".yaml", ".yml", ".json"))
+    main = False
     try:
         if is_file:
             with open(target) as f:
@@ -478,11 +482,14 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
             obj = rev.ns.load(target)
             if isinstance(obj, dict):
                 spec = obj
+        main = spec is not None and isinstance(spec.get("main"), str)
+        if main:
+            obj = rev.ns.load(spec["main"])
     except Exception as e:
         if os.environ.get("DAT_DEBUG"):
             raise
         return _fail(f"cannot load {target!r}: {_message(e)}", code=2)
-    main = spec is not None and isinstance(spec.get("main"), str)
+    ledger_fn = isinstance(obj, Fn) and obj.kind == "ledger"     # its keys go whole, as `kwargs=`
     if spec is not None and not main and not isinstance(spec.get("dat"), dict):
         return _fail(f"{target}: a spec run through the ledger is a dat spec (`dat:` naming its run "
                      "function in `dat.do`) or names a ledger function in `main`")
@@ -514,9 +521,14 @@ def _cmd_eval(ledger: Any, args: List[str], points: List[List[Override]], flags:
                         raise
                     return _fail(f"cannot resolve {target!r}: {_message(e)}")
             continue
+        clash = sorted(set(keys) & set(_RUN_OPTIONS))
+        if clash and not ledger_fn:
+            return _fail(f"{target!r} runs as a dat, whose keys cannot be named {', '.join(clash)}: "
+                         "rev.run takes those names as its own options")
+        passed = {"kwargs": keys} if ledger_fn else keys
         try:
-            hit = rev.run(run_target, seal="get", path=alias, **keys)
-            value = hit or rev.run(run_target, path=alias, **keys)
+            hit = rev.run(run_target, seal="get", path=alias, **passed)
+            value = hit or rev.run(run_target, path=alias, **passed)
         except Exception as e:
             if os.environ.get("DAT_DEBUG"):
                 raise
@@ -548,7 +560,7 @@ def _cmd_info(argv: List[str]) -> int:
     print(f"# Dat folder        : {manager._dat_folders[0]}")
     print(f"# Artifact folder   : {manager._art_folder or '(none)'}")
     print(f"# .datconfig folder : {config_dir}")
-    config_file = os.path.join(config_dir, DAT_CONFIG_FILE) if config_dir else None
+    config_file = getattr(manager, "_config_file", None)
     if config_file and os.path.exists(config_file):
         print(f"# .datconfig.yaml   : {config_file}")
         with open(config_file) as f:

@@ -175,34 +175,43 @@ def to_excel(df: DataFrame, *,
 
     if transpose:
         df = df.T
+    index = transpose or bool(summary_rows)     # the summary rows are known by their labels
     folder = folder or os.getcwd()
     if not docs:       # saves as a single Excel file
         path = os.path.join(folder, f'{title or "output"}.xlsx')
         _create_sheets(path, df, "", sheets, columns,
-                       verbose, show, transpose)
+                       verbose, show, index)
         return path
     else:   # Splits the dataframe into multiple Excel files
         section_values: Tuple
         for section_values, section_df in df.groupby(docs):
-            section_path = (title + " " if title else "") + '-'.join(section_values)
+            section_path = (title + " " if title else "") + '-'.join(_group_key(section_values))
             section_path = os.path.join(folder, section_path + ".xlsx")
             _create_sheets(section_path, section_df, "", sheets,
-                           columns, verbose, show, transpose)
+                           columns, verbose, show, index)
         return folder
 
 
+def _group_key(values: Any) -> List[str]:
+    """A `groupby` key as its values' texts: one column's key is a scalar or a 1-tuple, by pandas version."""
+    return [str(v) for v in (values if isinstance(values, tuple) else (values,))]
+
+
 def _create_sheets(path, df, sheet_prefix, sheets, columns, verbose, show, index):
+    import subprocess
+
     if os.path.exists(path):
         os.remove(path)
     with _pandas().ExcelWriter(path, engine='xlsxwriter') as writer:
         if not sheets:
+            if columns:
+                kept = [col for col in columns if col in df.columns]
+                df = df[kept]
             df.to_excel(writer, sheet_name=sheet_prefix or "Sheet1", index=index)
         else:
             for sheet_values, sheet_df in df.groupby(sheets):
-                sheet_values = [sheet_values] if isinstance(sheet_values,
-                                                            str) else list(sheet_values)
                 sheet_title = sheet_prefix+" " if sheet_prefix else ''
-                sheet_title += '-'.join(sheet_values)
+                sheet_title += '-'.join(_group_key(sheet_values))
                 if columns:
                     sheet_df = sheet_df[[col for col in columns
                                          if col in sheet_df.columns]]
@@ -210,9 +219,7 @@ def _create_sheets(path, df, sheet_prefix, sheets, columns, verbose, show, index
     if verbose:
         print(f"# Dataframe written to {path}")
     if show:
-        # print(f'  $ open "{path}" &')
-        # os.system("pwd")
-        os.system(f'open "{path}" &')
+        subprocess.Popen(["open", path])    # never through a shell: the title and the docs values are data
 
 
 def _add_formatted_columns(df: DataFrame, format_cmds: List[str]):
@@ -324,7 +331,10 @@ class Cube(object):
             this_index: Union[int, str], indicies: Dict[str, str]) -> None:
         """Recursively scans 'source' adding points derived from each md.Dat."""
         if isinstance(source, DatContainer):
-            self._add_dats(source.get_dats(), source.get_path_name(), indicies)
+            dats = source.get_dats()            # every dat below it, a nested container's own dats included
+            inner = [d.get_path() for d in dats if isinstance(d, DatContainer)]
+            own = [d for d in dats if not any(d.get_path().startswith(c.rstrip(os.sep) + os.sep) for c in inner)]
+            self._add_dats(own, source.get_path_name(), indicies)    # a nested container adds its own
         elif isinstance(source, Dat):
             the_point, points = {}, []
             for fn in self.point_fns:

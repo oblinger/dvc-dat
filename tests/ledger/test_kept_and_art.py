@@ -150,7 +150,35 @@ def test_listing_is_oldest_first(tmp_path):
     assert [e["entry"] for e in k.listing()] == [early, middle, late]
 
 
-def test_purge_drops_old_and_unreadable_entries_and_unnamed_settled_blobs(tmp_path):
+def aged(monkeypatch, paths, seconds):
+    """Each of ``paths`` stats as placed ``seconds`` earlier than it was: a ctime cannot be set back on disk."""
+    import types
+    from pathlib import Path
+
+    real, older = Path.stat, {str(p) for p in paths}
+
+    def stat(self, *a, **kw):
+        st = real(self, *a, **kw)
+        if str(self) not in older:
+            return st
+        return types.SimpleNamespace(st_mode=st.st_mode, st_size=st.st_size, st_mtime=st.st_mtime - seconds,
+                                     st_ctime=st.st_ctime - seconds)
+    monkeypatch.setattr(Path, "stat", stat)
+
+
+def test_purge_keeps_a_part_placed_a_moment_ago_from_an_old_source(tmp_path):
+    k = Kept(tmp_path / "k")
+    src = tmp_path / "old_part"
+    src.write_bytes(b"part of a seal still writing its entry")
+    day_ago = dt.datetime.now().timestamp() - 86400
+    os.utime(src, (day_ago, day_ago))
+    h = file_sha(src)
+    place(src, k._blob_path(h), h)                  # as `seal(keep=True)` does, before its record is written
+    k.purge(age("14d"))
+    assert k._blob_path(h).exists()
+
+
+def test_purge_drops_old_and_unreadable_entries_and_unnamed_settled_blobs(tmp_path, monkeypatch):
     k = Kept(tmp_path / "k")
     with k.sink() as s:
         s.write(b"old")
@@ -163,9 +191,7 @@ def test_purge_drops_old_and_unreadable_entries_and_unnamed_settled_blobs(tmp_pa
     stray.write_bytes(b"stray")
     fresh = k.root / "blobs" / sha(b"fresh")
     fresh.write_bytes(b"fresh")
-    hour_ago = dt.datetime.now().timestamp() - 7200
-    for p in (k.blob(s.hash), stray):
-        os.utime(p, (hour_ago, hour_ago))
+    aged(monkeypatch, (k.blob(s.hash), stray), 7200)
     gone = k.purge(age("14d"))
     assert sorted(gone) == sorted([old, "broken"])
     assert [e["entry"] for e in k.listing()] == [new]

@@ -66,7 +66,7 @@ def merge_dicts(*dicts: Dict, inplace: bool = False) -> Dict:
             dict_1[k] = _merge_by_name([], v)
         else:
             dict_1[k] = deepcopy(v)
-    return merge_dicts(dict_1, *dicts[2:])
+    return merge_dicts(dict_1, *dicts[2:], inplace=True)    # dict_1 is the caller's, or a copy made above
 
 
 def _named_list(value: Any) -> bool:
@@ -156,13 +156,23 @@ def _import_dotted(name: str) -> Any:
         try:
             obj = importlib.import_module(".".join(parts[:cut]))
         except ModuleNotFoundError as e:
-            if e.name and ".".join(parts[:cut]).startswith(e.name):
+            module_name = ".".join(parts[:cut])
+            if e.name and (module_name == e.name or module_name.startswith(e.name + ".")):
                 continue
             raise
         for attr in parts[cut:]:
             obj = getattr(obj, attr)
         return obj
     raise ImportError(f"no importable module in {name!r}")
+
+
+def _elapsed(seconds: float) -> str:
+    """A duration as `HH:MM:SS.mmm`, the hours counting past 24."""
+    ms = int(seconds * 1000)
+    s, ms = divmod(ms, 1000)
+    m, s = divmod(s, 60)
+    h, m = divmod(m, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
 
 def _within(path: str, folder: str) -> bool:
@@ -551,7 +561,8 @@ class DatManager:
                         ns: Optional["Namespace"] = None) -> "DatManager":
         """A new manager from the `.datconfig.yaml` found walking up from `start`.
 
-        Default the working directory; a file path names the config file itself. Precedence, lowest to highest: the
+        Default the working directory; a file path names the config file itself; a `.yaml`/`.yml` path that does not
+        exist is `FileNotFoundError`. Precedence, lowest to highest: the
         file, then `DAT_FOLDERS` (one folder, not split) / `DAT_ART_FOLDER` in the environment; there is no override
         file, and one beside the config is `ValueError`, as is a removed key (`ledger:`, `ledgers:`) naming
         what replaces it. Relative folders resolve against the file's folder, which goes first on `sys.path`; with no file
@@ -569,6 +580,8 @@ class DatManager:
         other unknown key is still an error. See [Configuration][configuration].
         """
         start = Path(start) if start is not None else Path.cwd()
+        if start.suffix in (".yaml", ".yml") and not start.exists():    # a mistyped file never loads another config
+            raise FileNotFoundError(f"load_dat_config: no config file at {str(start)!r}")
         name = DAT_CONFIG_FILE
         if start.is_file():
             start, name = start.parent, start.name
@@ -687,9 +700,21 @@ class DatManager:
         names = Template({**spec, _NAME_KEY: counted}, load=self.ns.load, tz=self.ns._tz())
         expanded_path, skip_execution, count = self._place(path, lambda n: names.name(_NAME_KEY, n),
                                                            target_exists=target_exists, wipe=False)
+        parents = self.__dict__.get("_claimed_parents", {}).pop(expanded_path, [])
         if skip_execution:
             return self.load(expanded_path), True
+        try:
+            return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False
+        except BaseException:
+            # the folder `_place` claimed, and the parents it made for it, left empty by a create that failed
+            for folder in [expanded_path, *parents]:
+                if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
+                    os.rmdir(folder)
+            raise
 
+    def _made(self, own: Optional[str], template: str, target_exists: str, names: "Template",
+              count: int, dat_class: Type["Dat"], expanded_path: str) -> "Dat":
+        """`_create`'s second half: the dat's spec written into the folder `_place` settled on."""
         path = self._resolve_path(expanded_path)
         spec = names.tree(count)
         spec.pop(_NAME_KEY)
@@ -709,7 +734,7 @@ class DatManager:
                 f"Dat.create: the spec is not data once resolved ({e.args[0]}); a "
                 "`${...}` reference in a spec must resolve to something YAML can hold"
             ) from None
-        if target_exists == "overwrite" and os.path.exists(path):
+        if target_exists == "overwrite" and os.path.isdir(path) and os.listdir(path):   # not the folder just claimed
             self._refuse_delete_on_a_ledger("Dat.create with target_exists: overwrite would delete "
                                             f"{self._get_path_name(path)!r}")
             # wiped only now the new spec is in hand: a create that fails keeps the old dat
@@ -720,7 +745,7 @@ class DatManager:
         os.makedirs(path, exist_ok=True)
         logger.info("Creating Dat %s under path: <%s>", dat_class, path)
         Path(path, SPEC_YAML).write_text(text)
-        return self._load(path, dat_class=dat_class), False
+        return self._load(path, dat_class=dat_class)
 
     def _spec_of(self, spec: Union[Dict, str, None]) -> Dict:
         """A private copy of `spec` (a dict, or a dotted name loaded through `ns`),
@@ -950,11 +975,12 @@ class DatManager:
                 index[sha256] = {"dat": name}
 
     def _index_forget(self, name: str) -> None:
-        """Drop every key that leads to the dat `name`."""
+        """Drop every key that leads to the dat `name` or to a dat inside its folder."""
         if not os.path.exists(self._index_file):
             return
         with self._index_update() as index:
-            for key in [k for k, v in index.items() if v == {"dat": name}]:
+            for key in [k for k, v in index.items()
+                        if set(v) == {"dat"} and (v["dat"] == name or str(v["dat"]).startswith(name + "/"))]:
                 del index[key]
 
     def reindex(self) -> int:
@@ -1419,7 +1445,7 @@ class DatManager:
             raise TypeError(f"{DAT_DO} in {dat!r} is {fn!r}, not callable")
         if dat._standing() in _FROZEN:
             raise RuntimeError(f"run: {dat!r} is sealed; run its recipe as a new dat with "
-                               "Dat.manager.run(dat.get_spec(), ...), or copy it")
+                               "Dat.manager.run(dat.get_spec(), ...)")
         code = _code_of(fn)
         if dat._demands_referenceable() and (code is None or code.get("dirty")):
             raise RuntimeError(f"run: {dat!r} demands dat.standing: referenceable, and "
@@ -1441,10 +1467,7 @@ class DatManager:
             dat._running = False
             if (at := dat.__dict__.get("_at")) is not None:
                 dat.__dict__["_at"] = at._plain()   # the run is over: nothing records any more
-        time_ms = (time.time() - before) * 1000
-        exec_time = (time.strftime("%H:%M:%S", time.gmtime(time_ms // 1000))
-                     + ".{:03d}".format(int(time_ms % 1000)))
-        Dat.set(run.get_results(), DAT_RUN_TIME, exec_time)
+        Dat.set(run.get_results(), DAT_RUN_TIME, _elapsed(time.time() - before))
         _write_run(run)
         if dat._save_asked:
             dat._seal(manual=False)
@@ -1520,8 +1543,10 @@ class DatManager:
         when it has none. `skip_execution` is True only for `target_exists: use` on an existing folder; `overwrite`
         deletes the folder (`wipe=False`: leaves it for the caller to remove, `create` once its spec is made); a
         `${unique:}` in the template, or `increment`, counts up until no folder is there, and `count` is where it
-        stopped, so the spec resolves at the very same count. A manager may override it (a project's own
-        increment) and call it back with a fixed name: `super()._place(name, lambda _: name, ...)`."""
+        stopped, so the spec resolves at the very same count. A free folder is claimed here, made by an exclusive
+        `mkdir`, so two creators at once never settle on one folder: the one that loses the claim settles again. A
+        manager may override it (a project's own increment) and call it back with a fixed name:
+        `super()._place(name, lambda _: name, ...)`."""
         counts = target_exists == "increment" or has_unique(path_spec)
         count = 1
         while True:
@@ -1530,6 +1555,19 @@ class DatManager:
                 raise TypeError(f"dat.name {path_spec!r} resolved to {expanded!r}, not a path")
             expanded_path = os.path.join(self._dat_folders[0], expanded)
             if not os.path.exists(expanded_path):
+                leaf = expanded_path.rstrip(os.sep) or expanded_path
+                made, up = [], os.path.dirname(leaf)
+                while up and not os.path.exists(up) and up != os.path.dirname(up):
+                    made.append(up)
+                    up = os.path.dirname(up)
+                os.makedirs(os.path.dirname(leaf), exist_ok=True)
+                try:
+                    os.mkdir(leaf)
+                    self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = made   # deepest first
+                except FileExistsError:
+                    if os.path.exists(leaf):
+                        continue                # made by another creator a moment ago: settled again
+                    raise                       # a dangling symlink stands there
                 return expanded_path, False, count
             elif target_exists == "use":
                 return expanded_path, True, count
@@ -1567,6 +1605,17 @@ class DatManager:
         if not any(f and _within(real, os.path.realpath(f)) for f in (*self._dat_folders, self._art_folder)):
             raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, outside the dat "
                              "folders and the art folder; refusing to delete it")
+        if self._art_folder and _within(real, self._art_folder):    # an artifact is held once, never overwritten
+            up = real
+            while _within(up, self._art_folder):
+                if os.path.exists(os.path.join(up, ART_FILE)):
+                    raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, inside the "
+                                     f"artifact {up!r}; refusing to delete it")
+                up = os.path.dirname(up)
+            for _root, _dirs, files in os.walk(real):
+                if ART_FILE in files:
+                    raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, which holds "
+                                     f"the artifact {_root!r}; refusing to delete it")
 
     def _resolve_path(self, name: Union[str, Path]) -> str:
         name = str(name)
@@ -2011,7 +2060,8 @@ class Dat(Value, metaclass=_DatMeta):
     def delete(self, *, must_exist=True) -> bool:
         """Delete the folder and its contents; ``TypeError`` on a ledger project, which never deletes.
 
-        Drops the dat from the load cache and its keys from the index, then removes the folder. ``True`` when removed;
+        Drops the dat from the load cache and its keys, and those of the dats inside it, from the index, then removes
+        the folder. ``True`` when removed;
         a missing folder raises ``Exception`` with ``must_exist``, else returns ``False``.
         """
         self._world()._refuse_delete_on_a_ledger(
@@ -2030,7 +2080,8 @@ class Dat(Value, metaclass=_DatMeta):
         """A copy of the folder at ``new_path`` (a name resolves under the first dat folder), loaded as the same class.
 
         ``run=False`` leaves ``run/`` behind, which changes nothing about the copy's hash. An existing target raises
-        ``Exception``. The copy is not indexed until it is saved.
+        ``Exception``. The copy is not indexed until it is saved; a copy of a sealed dat carries its standing, so it is
+        sealed too, never saved, never run and never indexed.
         """
         manager = self._world()
         new_path_ = manager._resolve_path(new_path)
@@ -2044,7 +2095,8 @@ class Dat(Value, metaclass=_DatMeta):
     def move(self: DatType, new_path: Union[str, Path]) -> DatType:
         """Move this dat's folder to ``new_path``; returns the dat loaded from its new place.
 
-        Drops the old name's index keys and keys the moved dat's hash to its new name. An existing target raises
+        Drops the index keys of the old name and of the dats inside it, and keys the moved dat's hash to its new name
+        (a dat inside it is keyed again when its URN is next loaded). An existing target raises
         ``Exception``. Dependency maps that recorded the old name keep it.
         """
         manager = self._world()
@@ -2052,8 +2104,9 @@ class Dat(Value, metaclass=_DatMeta):
         new_path_ = manager._resolve_path(new_path)
         if os.path.exists(new_path_):
             raise Exception(f"DAT MOVE: Folder exists {new_path!r}.")
-        manager._index_forget(self.get_path_name())
+        old_name = self.get_path_name()
         shutil.move(self._path, new_path_)
+        manager._index_forget(old_name)         # the dats inside it too: a URN of one is found again at its new place
         moved = manager._load(new_path_, dat_class=type(self))
         if moved._sha256():
             manager._index_dat(moved, None)
@@ -2266,17 +2319,25 @@ class Dat(Value, metaclass=_DatMeta):
         """The folder of the manifest `files` (hash `h`), under `<store root>/dats/` (the data folder): at
         `<name>` when a name is given (an absolute path: there), else at the hash's first 16 hex. Files are
         placed by `store.get_to` (clones where the filesystem can, never links); a named folder holding other
-        content is replaced by a new folder, never edited in place, a subdat placed inside it kept."""
+        content, or a hash-named one changed since this store placed it, is replaced by a new folder, never edited
+        in place, a subdat placed inside it kept. An absolute name replaces a folder only when every file in it (a
+        subdat's aside) holds bytes this store holds, as a folder any release placed there does; one holding anything
+        else is `FileExistsError`, naming the remedy."""
         from .ledger.sandbox import unguarded     # the store's own write, also inside a sandboxed body
 
-        if name is not None and os.path.isabs(name):
+        absolute = name is not None and os.path.isabs(name)
+        if absolute:
             dest = Path(name)
         elif name is not None:
             dest = store.dats / Path(*Path(check_name(name)).parts)
         else:
             dest = store.dats / h[:16]
         with unguarded():
-            if name is not None and dest.exists() and not _holds(dest, files, store):
+            # a hash-named folder without a stamp is still being placed (here or by another process): filled in below
+            if dest.exists() and (name is not None or store.stamps(dest)) and not _holds(dest, files, store):
+                if absolute and not _only_stored_bytes(dest, store):
+                    raise FileExistsError(f"{dest}: holds files whose bytes this store does not hold; not replaced "
+                                          f"by the dat {h[:16]}: move them away, or give the run another path")
                 old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
                 subdats = list(subdat_dirs(dest))
                 dest.rename(old)
@@ -2454,6 +2515,27 @@ class _DatPreds(dict):
         for k, v in defaults.items():
             if k not in self._explicit and k not in self._dropped:
                 dict.__setitem__(self, k, v)
+
+
+def _only_stored_bytes(dest: Path, store: Any) -> bool:
+    """Is `dest` a folder whose every file (a subdat's aside) holds bytes `store` holds, so replacing it loses nothing?
+    A file standing as its stamp row records (same inode, size, mtime and ctime) is taken by that row's hash; any other
+    is hashed. A folder a release placed qualifies, stamped or not, its files copies or hardlinks of the blobs; one
+    holding anything else, or a path that is not a folder, does not."""
+    from .ledger.store import file_sha, stamp_holds
+
+    if not dest.is_dir():
+        return False
+    rows = store.stamps(dest)
+    for root, dirs, names in os.walk(dest):
+        dirs[:] = [d for d in dirs if not is_subdat_dir(os.path.join(root, d))]
+        for n in names:
+            p = Path(root, n)
+            row = rows.get(p.relative_to(dest).as_posix())
+            h = row[0] if isinstance(row, list) and row and stamp_holds(row, p, row[0]) else file_sha(p)
+            if not store.exists(h):
+                return False
+    return True
 
 
 def _holds(dest: Path, files: Dict[str, str], store: Any) -> bool:

@@ -144,7 +144,9 @@ class Kept:
 
     def purge(self, older: _dt.timedelta) -> List[str]:
         """Drop every entry sealed more than ``older`` ago (and every unreadable one), then every blob
-        no entry names and older than an hour (a concurrent ``put`` may not have written its entry yet)."""
+        no entry names and placed more than an hour ago (a concurrent ``seal`` may not have written its entry yet).
+        A blob's age is its ctime: ``place`` carries the source's mtime over, so a part placed a moment ago can
+        carry an old one."""
         cut = _dt.datetime.now(_dt.timezone.utc) - older
         gone = [e["entry"] for e in self.listing() if _sealed_before(e.get("sealed_at"), cut)]
         for entry in gone:
@@ -156,7 +158,7 @@ class Kept:
         settled = _dt.datetime.now().timestamp() - 3600
         folder = self.root / "blobs"
         for p in (folder.iterdir() if folder.is_dir() else []):
-            if p.name not in live and not p.name.endswith(".tmp") and p.stat().st_mtime < settled:
+            if p.name not in live and not p.name.endswith(".tmp") and p.stat().st_ctime < settled:
                 p.unlink(missing_ok=True)
         return gone
 
