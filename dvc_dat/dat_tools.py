@@ -205,7 +205,8 @@ def _create_sheets(path, df, sheet_prefix, sheets, columns, verbose, show, index
     with _pandas().ExcelWriter(path, engine='xlsxwriter') as writer:
         if not sheets:
             if columns:
-                df = df[[col for col in columns if col in df.columns]]
+                kept = [col for col in columns if col in df.columns]
+                df = df[kept]
             df.to_excel(writer, sheet_name=sheet_prefix or "Sheet1", index=index)
         else:
             for sheet_values, sheet_df in df.groupby(sheets):
