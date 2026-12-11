@@ -313,7 +313,7 @@ def test_a_sealed_dats_run_refusal_does_not_recommend_a_copy(world):
 def test_materialise_re_places_an_unstamped_folder_an_older_release_left(tmp_path, mode):
     import os
 
-    store, files = _stored(tmp_path)
+    store, files, _h = _stored_value(tmp_path)                # a value a release placed: its manifest is stored
     dest = tmp_path / f"legacy-{mode}"
     dest.mkdir()
     for rel, h in files.items():                    # as 3.2.0 left it: hardlinks to the blobs (or copies), no stamp
@@ -350,6 +350,135 @@ def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     again = Dat._materialise("cd" * 32, files, store)
     assert sorted(p.name for p in again.iterdir()) == ["_spec_.yaml", "out.txt"]
     assert (again / "out.txt").read_text() == "sealed bytes\n"
+
+
+# --- follow-ups: the hash folder's stamp, OS droppings, a folder judged by its whole tree ------------
+def _stored_value(tmp_path):
+    """`_stored`, its manifest stored too, as a sealed dat's is: ``(store, files, h)``."""
+    from dvc_dat.ledger.codec import canonical, sha256
+
+    store, files = _stored(tmp_path)
+    data = canonical({"files": files}).encode()
+    h = sha256(data)
+    (tmp_path / "manifest.json").write_bytes(data)
+    store.put_path(tmp_path / "manifest.json", h)
+    return store, files, h
+
+
+def _unstamped_hash_folder(store, h, files, *, link=False):
+    """`<art>/dats/<16 hex>/` as a release before stamps left it: the blobs' bytes, no stamp."""
+    import os
+
+    dest = store.dats / h[:16]
+    dest.mkdir(parents=True)
+    for rel, fh in files.items():
+        if link:
+            os.link(store.path(fh), dest / rel)
+        else:
+            (dest / rel).write_bytes(store.path(fh).read_bytes())
+    return dest
+
+
+def test_unnamed_materialise_never_stamps_an_edit_it_did_not_place(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = _unstamped_hash_folder(store, h, files)
+    (dest / "out.txt").write_text("EDITED\n")
+    (dest / "_spec_.yaml").unlink()                          # one file missing: filled in, the edit beside it
+    again = Dat._materialise(h, files, store)
+    assert (again / "out.txt").read_text() == "sealed bytes\n"
+    assert (Dat._materialise(h, files, store) / "out.txt").read_text() == "sealed bytes\n"
+
+
+@pytest.mark.parametrize("link", [False, True])
+def test_unnamed_materialise_checks_an_unstamped_folder_once(tmp_path, link):
+    import os
+
+    store, files, h = _stored_value(tmp_path)
+    dest = _unstamped_hash_folder(store, h, files, link=link)
+    (dest / "out.txt").unlink()
+    (dest / "out.txt").write_text("EDITED, nothing missing\n")
+    Dat._materialise(h, files, store)
+    assert (dest / "out.txt").read_text() == "sealed bytes\n"
+    assert set(store.stamps(dest)) == set(files)             # checked, then stamped
+    assert not any(os.path.samefile(dest / rel, store.path(fh)) for rel, fh in files.items())
+
+
+def test_unnamed_materialise_stamps_an_unstamped_folder_it_finds_whole(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = _unstamped_hash_folder(store, h, files)
+    inode = (dest / "out.txt").stat().st_ino
+    Dat._materialise(h, files, store)
+    assert (dest / "out.txt").stat().st_ino == inode and set(store.stamps(dest)) == set(files)
+
+
+def _droppings(dest):
+    (dest / ".DS_Store").write_bytes(b"\0Bud1")
+    (dest / "__pycache__").mkdir()
+    (dest / "__pycache__" / "mod.cpython-311.pyc").write_bytes(b"\x0d\x0d")
+
+
+def test_a_same_hash_reload_ignores_os_droppings(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    _droppings(dest)
+    inode = (dest / "out.txt").stat().st_ino
+    Dat._materialise(h, files, store, str(dest))             # the same run again
+    assert (dest / "out.txt").stat().st_ino == inode
+    unnamed = Dat._materialise(h, files, store)
+    _droppings(unnamed)
+    inode = (unnamed / "out.txt").stat().st_ino
+    assert (Dat._materialise(h, files, store) / "out.txt").stat().st_ino == inode     # not rebuilt
+
+
+@pytest.mark.parametrize("rel", ["notes.txt", "__pycache__/notes.txt", "sub/.DS_Store"])
+def test_a_users_file_beside_droppings_is_still_refused(tmp_path, rel):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "alias"
+    Dat._materialise(h, files, store, str(dest))
+    _droppings(dest)
+    (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+    (dest / rel).write_text("mine\n")
+    with pytest.raises(FileExistsError):
+        Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))   # re-pointed
+    assert (dest / rel).read_text() == "mine\n"
+
+
+def test_materialise_at_an_absolute_path_keeps_a_folder_of_empty_files_and_links(tmp_path):
+    import os
+
+    store, files, h = _stored_value(tmp_path)
+    (tmp_path / "empty").write_bytes(b"")
+    from dvc_dat.ledger.store import file_sha
+    store.put_path(tmp_path / "empty", file_sha(tmp_path / "empty"))     # the store holds the empty blob
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    for case in ("files", "dir", "link"):
+        mine = tmp_path / f"mine-{case}"
+        mine.mkdir()
+        if case == "files":
+            (mine / "todo.txt").write_bytes(b"")
+            (mine / "later.txt").write_bytes(b"")
+        elif case == "dir":
+            (mine / "drafts" / "2026").mkdir(parents=True)
+        else:
+            os.symlink(str(elsewhere), str(mine / "photos"))
+        before = sorted(p.relative_to(mine).as_posix() for p in mine.rglob("*"))
+        with pytest.raises(FileExistsError):
+            Dat._materialise(h, files, store, str(mine))
+        assert sorted(p.relative_to(mine).as_posix() for p in mine.rglob("*")) == before, case
+
+
+def test_materialise_at_an_absolute_path_replaces_a_legacy_folder_only_when_it_is_a_stored_value(tmp_path):
+    store, files, h = _stored_value(tmp_path)
+    dest = tmp_path / "legacy"
+    dest.mkdir()
+    (dest / "out.txt").write_bytes(store.path(files["out.txt"]).read_bytes())   # a stored file, under a name of
+    with pytest.raises(FileExistsError):                                       # no stored value: the user's
+        Dat._materialise(h, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
+    (dest / "_spec_.yaml").write_bytes(store.path(files["_spec_.yaml"]).read_bytes())    # now the value h, whole
+    Dat._materialise("cd" * 32, {"_spec_.yaml": files["_spec_.yaml"]}, store, str(dest))
+    assert sorted(p.name for p in dest.iterdir()) == ["_spec_.yaml"]
 
 
 # --- follow-ups: the claim -----------------------------------------------------------------------

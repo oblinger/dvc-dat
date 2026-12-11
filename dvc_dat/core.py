@@ -15,6 +15,7 @@ import inspect
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -2326,9 +2327,11 @@ class Dat(Value, metaclass=_DatMeta):
         `<name>` when a name is given (an absolute path: there), else at the hash's first 16 hex. Files are
         placed by `store.get_to` (clones where the filesystem can, never links); a named folder holding other
         content, or a hash-named one changed since this store placed it, is replaced by a new folder, never edited
-        in place, a subdat placed inside it kept. An absolute name replaces a folder only when every file in it (a
-        subdat's aside) holds bytes this store holds, as a folder any release placed there does; one holding anything
-        else is `FileExistsError`, naming the remedy."""
+        in place, a subdat placed inside it kept. A folder is stamped (`store.stamp`) only once it is known to hold
+        `files`: every file placed by this call, or each checked; so a hash-named folder placed by a release before
+        stamps is checked once, on its first load. A `.DS_Store` or `__pycache__/*.pyc` beside the files is left
+        alone. An absolute name replaces a folder only when its tree is one this store placed (`_only_stored_bytes`);
+        one holding anything else is `FileExistsError`, naming the remedy."""
         from .ledger.sandbox import unguarded     # the store's own write, also inside a sandboxed body
 
         absolute = name is not None and os.path.isabs(name)
@@ -2339,26 +2342,22 @@ class Dat(Value, metaclass=_DatMeta):
         else:
             dest = store.dats / h[:16]
         with unguarded():
-            # a hash-named folder without a stamp is still being placed (here or by another process): filled in below
-            if dest.exists() and (name is not None or store.stamps(dest)) and not _holds(dest, files, store):
-                if absolute and not _only_stored_bytes(dest, store):
-                    raise FileExistsError(f"{dest}: holds files whose bytes this store does not hold; not replaced "
-                                          f"by the dat {h[:16]}: move them away, or give the run another path")
-                old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
-                subdats = list(subdat_dirs(dest))
-                dest.rename(old)
-                for rel, _p in subdats:         # a subdat placed here is not this dat's to replace
-                    (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-                    (old / rel).rename(dest / rel)
-                shutil.rmtree(old, ignore_errors=True)
-            placed = False
-            for rel, h in files.items():
-                p = dest / rel
-                if not p.exists():
-                    store.get_to(h, p)
-                    placed = True
-            dest.mkdir(parents=True, exist_ok=True)
-            if placed:
+            # a hash-named folder without a stamp is still being placed (here or by another process), or was placed by
+            # a release before stamps: filled in below, then checked unless this call placed every file in it
+            checked = False
+            if dest.exists() and (name is not None or store.stamps(dest)):
+                checked = _holds(dest, files, store)
+                if not checked:
+                    if absolute and not _only_stored_bytes(dest, store):
+                        raise FileExistsError(f"{dest}: holds files or folders that are not a value this store holds; "
+                                              f"not replaced by the dat {h[:16]}: move them away, or give the run "
+                                              "another path")
+                    _clear(dest, files)
+            placed = _fill(dest, files, store)
+            if placed < len(files) and not checked and not _holds(dest, files, store):
+                _clear(dest, files)
+                placed = _fill(dest, files, store)
+            if placed == len(files):
                 store.stamp(dest, files)
         return dest
 
@@ -2531,25 +2530,97 @@ class _DatPreds(dict):
                 dict.__setitem__(self, k, v)
 
 
+def _clear(dest: Path, files: Dict[str, str]) -> None:
+    """Move the folder `dest` aside and delete it, a subdat placed inside it kept at `dest`."""
+    old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
+    subdats = list(subdat_dirs(dest))
+    dest.rename(old)
+    for rel, _p in subdats:         # a subdat placed here is not this dat's to replace
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (old / rel).rename(dest / rel)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def _fill(dest: Path, files: Dict[str, str], store: Any) -> int:
+    """Place each file of `files` missing from `dest` (`dest` made when absent); how many were placed."""
+    placed = 0
+    for rel, h in files.items():
+        p = dest / rel
+        if not p.exists():
+            store.get_to(h, p)
+            placed += 1
+    dest.mkdir(parents=True, exist_ok=True)
+    return placed
+
+
+def _dropping(rel: str) -> bool:
+    """Is the file at `rel` one the OS or the interpreter leaves in any folder it touches: Finder's `.DS_Store`, or a
+    compiled module, `__pycache__/*.pyc`?  Such a file is never a reason to rebuild or refuse a placed folder."""
+    parts = rel.split("/")
+    return parts[-1] == ".DS_Store" or (len(parts) > 1 and parts[-2] == "__pycache__" and parts[-1].endswith(".pyc"))
+
+
+def _placing(rel: str, files: Dict[str, str]) -> bool:
+    """Is `rel` the temp name `store.place` writes one of `files` under before renaming it in (another process placing
+    the same folder a moment ago)?"""
+    m = re.fullmatch(r"(.+)\.tmp-[0-9a-f]{8}", rel)
+    return m is not None and m.group(1) in files
+
+
 def _only_stored_bytes(dest: Path, store: Any) -> bool:
-    """Is `dest` a folder whose every file (a subdat's aside) holds bytes `store` holds, so replacing it loses nothing?
-    A file standing as its stamp row records (same inode, size, mtime and ctime) is taken by that row's hash; any other
-    is hashed. A folder a release placed qualifies, stamped or not, its files copies or hardlinks of the blobs; one
-    holding anything else, or a path that is not a folder, does not."""
+    """Is `dest` a folder this store placed, so replacing it loses nothing?  Its tree (a subdat's aside, droppings
+    aside: `_dropping`) must be exactly what the store placed there, names included: the files its stamp rows record,
+    each still holding the row's bytes, or, with no stamp (a release before stamps), the files of a value whose
+    manifest the store holds. A symlink, or a folder holding no file the store placed, is never the store's; an empty
+    folder, or one holding only droppings, is replaced. A file standing as its stamp row records (same inode, size,
+    mtime and ctime) is not re-hashed. A path that is not a folder does not qualify."""
+    from .ledger.codec import canonical, sha256
     from .ledger.store import file_sha, stamp_holds
 
-    if not dest.is_dir():
+    if not dest.is_dir() or dest.is_symlink():
         return False
     rows = store.stamps(dest)
+    found: Dict[str, Path] = {}
+    walked, needed = set(), set()
     for root, dirs, names in os.walk(dest):
-        dirs[:] = [d for d in dirs if not is_subdat_dir(os.path.join(root, d))]
+        rel_root = Path(root).relative_to(dest).as_posix()
+        for d in dirs:
+            if os.path.islink(os.path.join(root, d)):
+                return False
+        subdats = [d for d in dirs if is_subdat_dir(os.path.join(root, d))]
+        needed.update(Path(rel_root, d).as_posix() for d in subdats)
+        dirs[:] = [d for d in dirs if d not in subdats]
+        walked.add(rel_root)
         for n in names:
             p = Path(root, n)
-            row = rows.get(p.relative_to(dest).as_posix())
-            h = row[0] if isinstance(row, list) and row and stamp_holds(row, p, row[0]) else file_sha(p)
-            if not store.exists(h):
+            if p.is_symlink():
                 return False
-    return True
+            rel = p.relative_to(dest).as_posix()
+            if _dropping(rel) and rel not in rows:
+                if os.path.basename(rel_root) == "__pycache__":
+                    needed.add(rel_root)
+                continue
+            found[rel] = p
+            needed.add(rel_root)
+    for rel in list(needed):            # a folder holding a placed file or a subdat holds its parents too
+        while rel not in (".", ""):
+            rel = os.path.dirname(rel) or "."
+            needed.add(rel)
+    if walked - needed - {"."}:         # a folder of the user's: empty, or holding only droppings
+        return False
+    if not found:
+        return True
+    if rows:
+        if set(found) != set(rows):
+            return False
+        for rel, p in found.items():
+            row = rows[rel]
+            h = row[0] if isinstance(row, list) and row else None
+            if not isinstance(h, str) or not store.exists(h) or not (stamp_holds(row, p, h) or file_sha(p) == h):
+                return False
+        return True
+    manifest = {rel: file_sha(p) for rel, p in sorted(found.items()) if "__pycache__" not in rel.split("/")[:-1]}
+    return len(manifest) == len(found) and store.exists(sha256(canonical({"files": manifest}).encode()))
 
 
 def _holds(dest: Path, files: Dict[str, str], store: Any) -> bool:
@@ -2563,7 +2634,9 @@ def _holds(dest: Path, files: Dict[str, str], store: Any) -> bool:
     for root, dirs, names in os.walk(dest):
         dirs[:] = [d for d in dirs if not is_subdat_dir(os.path.join(root, d))]
         for n in names:
-            found.add(Path(root, n).relative_to(dest).as_posix())
+            rel = Path(root, n).relative_to(dest).as_posix()
+            if rel in files or not (_dropping(rel) or _placing(rel, files)):
+                found.add(rel)
     if found != set(files):
         return False
     rows = store.stamps(dest)
