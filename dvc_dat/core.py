@@ -18,6 +18,7 @@ import os
 import shutil
 import socket
 import subprocess
+import threading
 import time
 import weakref
 from copy import deepcopy
@@ -698,18 +699,23 @@ class DatManager:
         # one resolve of the spec, the folder's name at its root: `${dat.kwargs.game}` in a name reads the spec,
         # and the name is resolved again as the count climbs, with the same moment
         names = Template({**spec, _NAME_KEY: counted}, load=self.ns.load, tz=self.ns._tz())
-        expanded_path, skip_execution, count = self._place(path, lambda n: names.name(_NAME_KEY, n),
-                                                           target_exists=target_exists, wipe=False)
-        parents = self.__dict__.get("_claimed_parents", {}).pop(expanded_path, [])
+        claims = self.__dict__.setdefault("_claimed_parents", {})
+        me, before = threading.get_ident(), dict(claims)
+        try:
+            expanded_path, skip_execution, count = self._place(path, lambda n: names.name(_NAME_KEY, n),
+                                                               target_exists=target_exists, wipe=False)
+        except BaseException:
+            # an override of `_place` that failed after `super()._place` claimed a folder: that claim is dropped
+            for claimed in [k for k, c in list(claims.items()) if c is not before.get(k) and c[0] == me]:
+                _drop_claim(claimed, claims.pop(claimed)[1])
+            raise
+        parents = claims.pop(expanded_path, (me, []))[1]
         if skip_execution:
             return self.load(expanded_path), True
         try:
             return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False
         except BaseException:
-            # the folder `_place` claimed, and the parents it made for it, left empty by a create that failed
-            for folder in [expanded_path, *parents]:
-                if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
-                    os.rmdir(folder)
+            _drop_claim(expanded_path, parents)
             raise
 
     def _made(self, own: Optional[str], template: str, target_exists: str, names: "Template",
@@ -1563,10 +1569,10 @@ class DatManager:
                 os.makedirs(os.path.dirname(leaf), exist_ok=True)
                 try:
                     os.mkdir(leaf)
-                    self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = made   # deepest first
+                    self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = (threading.get_ident(), made)
                 except FileExistsError:
-                    if os.path.exists(leaf):
-                        continue                # made by another creator a moment ago: settled again
+                    if os.path.exists(leaf) or not os.path.islink(leaf):
+                        continue                # made by another creator a moment ago (and gone again): settled again
                     raise                       # a dangling symlink stands there
                 return expanded_path, False, count
             elif target_exists == "use":
@@ -2441,6 +2447,14 @@ class DatContainer(Dat, Generic[DatType]):
 # =============================================================================
 # The folder codec's helpers
 # =============================================================================
+
+def _drop_claim(leaf: str, parents: List[str]) -> None:
+    """The folder `_place` claimed, and the parents it made for it (deepest first), each removed while empty: what a
+    create that failed leaves behind."""
+    for folder in [leaf, *parents]:
+        if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
+            os.rmdir(folder)
+
 
 def _read_folder(path: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """`(spec, results)` as the folder holds them now: `_spec_.yaml` (or `.json`) and

@@ -350,3 +350,35 @@ def test_unnamed_materialise_rebuilds_an_edited_folder(tmp_path):
     again = Dat._materialise("cd" * 32, files, store)
     assert sorted(p.name for p in again.iterdir()) == ["_spec_.yaml", "out.txt"]
     assert (again / "out.txt").read_text() == "sealed bytes\n"
+
+
+# --- follow-ups: the claim -----------------------------------------------------------------------
+def test_increment_whose_rival_claimed_and_dropped_the_folder_counts_on(world, monkeypatch, tmp_path):
+    import os
+
+    real, raced = os.mkdir, []
+
+    def mkdir(p, *a, **k):
+        if os.fspath(p).endswith(os.sep + "r") and not raced:      # a rival's claim, then its failed create's cleanup
+            raced.append(p)
+            raise FileExistsError(p)
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    d = world.create({"dat": {"name": "r", "target_exists": "increment"}, "v": 1})
+    assert raced and Path(d.get_path(), "_spec_.yaml").exists()
+
+
+def test_a_place_override_that_raises_leaves_no_claimed_folder(tmp_path):
+    from dvc_dat import DatManager, Namespace
+
+    class Picky(DatManager):
+        def _place(self, path_spec, name_at, **kw):
+            super()._place(path_spec, name_at, **kw)
+            raise RuntimeError("the project's own check failed")
+
+    data = tmp_path / "data"
+    (data / "runs").mkdir(parents=True)
+    m = Picky(dat_folders=[str(data)], art_folder=str(tmp_path / "art"), ns=Namespace())
+    with pytest.raises(RuntimeError):
+        m.create({"dat": {"name": "runs/a/b"}, "v": 1})
+    assert sorted(p.name for p in data.iterdir()) == ["runs"] and list((data / "runs").iterdir()) == []
