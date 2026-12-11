@@ -290,6 +290,24 @@ print("count:", detections_ref.preds["metrics.count"])        # → count: 40
 # store.
 
 # %% [markdown]
+# ### A stage's log comes back with its dat
+#
+# A stage that declares `path` writes any file there, a log
+# included, and gets it back through the run's result. From
+# `logged.py`:
+#
+# ```python
+# @dat.fn
+# def train(rev, *, game: str, path: Path) -> Dat:
+#     (path / "train.log").write_text(f"trained on {game}\n")
+#     return Dat(path)
+# ```
+
+# %%
+log_path = rev.run("mnt.demo_game.etl.logged.train", game="G1").path / "train.log"
+print("log:", log_path.read_text().strip())     # → log: trained on G1
+
+# %% [markdown]
 # ## An ETL chain
 
 # %% [markdown]

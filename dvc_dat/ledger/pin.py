@@ -1,4 +1,6 @@
-"""``pin`` and ``rerun``: a sealed value's commit tagged and pushed, so its run can be rerun.
+"""Keep the exact code that made a stored result from being lost, so the result can be recomputed from it later.
+
+``pin`` and ``rerun``: a sealed value's commit tagged and pushed, so its run can be rerun.
 
 A memo entry names the code that made it (``db/fn``, the ``db/code/<hash 16>`` item, the ``db/repo/<repo>
 db/commit`` clock at its revision), but nothing keeps that commit alive: a squash-merge with the branch
