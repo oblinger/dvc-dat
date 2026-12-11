@@ -89,7 +89,7 @@ Every run replaces `run/` inside the dat with a fresh sub-dat, a minimal `_spec_
 | `dat.run_time` | when the function returns, `HH:MM:SS.mmm` |
 | `dat.content` | after the seal: the `dat.sha256` the run sealed |
 
-`run/work/` is the run's scratch and its working directory, so a file the function writes without naming a place lands outside the dat's hash. A run is not content: nothing may depend on it, and a run loaded inside a recording is recorded `unsealed`.
+`run/work/` is the run's scratch and its working directory, so a file the function writes without naming a place lands outside the dat's hash. The working directory belongs to the whole process, so one process runs one dat at a time: running dats in several threads of one process is not supported. A run is not content: nothing may depend on it, and a run loaded inside a recording is recorded `unsealed`.
 
 
 
@@ -118,7 +118,7 @@ Inputs are captured, not declared. Inside `recording(dat)`, which a run opens ar
 
 
 ## Artifacts and the index
-An artifact is a file or folder stored write-once in the artifact folder, under a name or under its URN only. A file lands at `<art_folder>/<name>/<basename>`, a folder's contents at `<art_folder>/<name>/` (`sha256/<hex>/` with no name), with the sidecar `_art_.yaml` beside them holding `type`, `names`, `payload`, `sha256`, `size` and `saved_at`. A file hashes as its bytes, a folder as the sorted `relpath\0sha256` lines of its files. A name is held once, with no overwrite and no increment, and never inside another artifact's folder; the same bytes saved under a second name gain that name and are not copied, and the same hash with a different size or type is `ValueError`. The type is what a load hands the payload's path to; with none the load returns the `Path`.
+An artifact is a file or folder stored write-once in the artifact folder, under a name or under its URN only. A file lands at `<art_folder>/<name>/<basename>`, a folder's contents at `<art_folder>/<name>/` (`sha256/<hex>/` with no name), with the sidecar `_art_.yaml` beside them holding `type`, `names`, `payload`, `sha256`, `size` and `saved_at`. A file hashes as its bytes, a folder as the sorted `relpath\0sha256` lines of its files. A name is held once, with no overwrite and no increment, and never inside another artifact's folder; the same bytes saved under a second name gain that name and are not copied, and the same hash with a different size or type is `ValueError`. The type is what a load hands the payload's path to; with none the load returns the `Path`. The stored bytes keep one type and one file name: a second name saved with no type takes the first save's type and payload file name.
 
 Dats and artifacts share one namespace and one index, `_index_.json`: every artifact name, every artifact URN, and each saved dat's current `dat.sha256`, to `{art: <folder>}` or `{dat: <name>}`. A name held by one is refused to the other, and a name found in both is `ValueError` on load. The index is written under a file lock through a temporary file and a rename, so it is never torn; a named artifact is found by its folder even when the index lacks it, and `reindex()` rebuilds the index from the folders. A dat loaded by URN must still hash to it, else `ValueError`.
 
