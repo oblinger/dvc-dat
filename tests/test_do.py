@@ -260,6 +260,42 @@ class TestManagerRun:
         again = m.run({"dat": {"do": "echo", "name": "runs/u", "target_exists": "use"}})
         assert again.get_path() == first.get_path() and again.run is None
 
+    def test_use_refuses_a_dat_whose_run_crashed(self, m, tmp_path):
+        def boom(dat):
+            raise RuntimeError("died mid-run")
+        m.ns.mount(at="boom", value=boom)
+        spec = {"dat": {"do": "boom", "name": "runs/crashed", "target_exists": "use"}}
+        with pytest.raises(Exception, match="In "):
+            m.run(spec)
+        with pytest.raises(Exception) as e:
+            m.run(spec)
+        cause = e.value.__cause__
+        assert isinstance(cause, ValueError) and "half-made" in str(cause)
+        assert str(tmp_path / "runs" / "crashed") in str(cause) and "overwrite" in str(cause)
+
+    def test_use_refuses_a_claimed_folder_with_no_spec(self, m, tmp_path):
+        (tmp_path / "runs" / "claimed").mkdir(parents=True)     # another creator's claim, spec not yet written
+        with pytest.raises(Exception) as e:
+            m.run({"dat": {"do": "echo", "name": "runs/claimed", "target_exists": "use"}})
+        cause = e.value.__cause__
+        assert isinstance(cause, ValueError) and "half-made" in str(cause)
+        assert str(tmp_path / "runs" / "claimed") in str(cause)
+        with pytest.raises(ValueError, match="half-made"):
+            m.create({"dat": {"name": "runs/claimed", "target_exists": "use"}})
+
+    def test_use_returns_a_finished_dat_without_running_it(self, m):
+        calls = []
+        m.ns.mount(at="count", value=lambda dat: calls.append(1) or len(calls))
+        spec = {"dat": {"do": "count", "name": "runs/done", "target_exists": "use"}}
+        assert m.run(spec) == 1
+        again = m.run(spec)
+        assert isinstance(again, Dat) and again.get_path_name() == "runs/done" and calls == [1]
+
+    def test_use_returns_a_dat_created_without_a_run(self, m):
+        made = m.create({"dat": {"do": "echo", "name": "runs/data"}, "v": 1})
+        again = m.create({"dat": {"name": "runs/data", "target_exists": "use"}})
+        assert again.get_path() == made.get_path() and again.run is None
+
     def test_a_callable_is_called(self, m):
         assert m.run(lambda a, b=0: a + b, 1, b=2) == 3
 

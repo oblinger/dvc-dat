@@ -56,7 +56,7 @@ something else is an error — which is how a value YAML read as a flow mapping
 | Value | Behavior |
 |-------|----------|
 | `error` | Raise (default) |
-| `use` | Return the dat that is already there, without running it |
+| `use` | Return the dat that is already there, without running it, when it is finished. A half-made one (a folder with no spec yet, or a `run/` with no `dat.run_time`: a run that did not finish, or one still being made) is `ValueError` naming its path; a dat created and never run is finished |
 | `overwrite` | Delete the folder and recreate it |
 | `increment` | Count up (`_2`, `_3`, …) until the path is free |
 
