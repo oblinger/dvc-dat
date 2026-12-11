@@ -5,6 +5,10 @@ docs_dir: doc
 
 theme:
   name: material
+  palette:
+    scheme: slate
+    primary: black
+    accent: light blue
   features:
     - navigation.tabs
     - navigation.sections
@@ -16,6 +20,14 @@ theme:
 extra_css:
   - stylesheets/front.css
   - stylesheets/notebook.css
+  - stylesheets/tour.css
+
+# syntax-colored code blocks
+markdown_extensions:
+  - md_in_html
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
 
 nav:
   - Overview: index.md

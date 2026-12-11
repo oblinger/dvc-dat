@@ -1,8 +1,9 @@
 ---
-description: "dvc-dat in ten minutes: five design decisions and what each was chosen over, a run to repeat, and the evidence."
+description: "dvc-dat in ten minutes: the problem, two design goals, a worked example, and the evidence."
 ---
 :>> [DAT](DAT.md) → [tour](tour.md) 
 # A tour of DVC-DAT
+<div class="tour-goto" markdown>
 
 | Go straight to       |                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------- |
@@ -12,8 +13,10 @@ description: "dvc-dat in ten minutes: five design decisions and what each was ch
 | **Whole API**        | [API walkthrough](DAT%20Demos/api-walkthrough.ipynb), as one notebook               |
 | **Install it**       | [Install, run and test](install.md)                                                 |
 
+</div>
+
 ## **The problem**
-### Python execution/data that persisted with fine-grained provenance.
+<p class="tour-problem">Python execution &amp; data, persisted with fine-grained provenance, to speed and improve ML experimentation.</p>
 
 ## **The solution**
 
@@ -41,16 +44,16 @@ Together they make re-execution local: only what a change touches runs again, up
 
 ## One worked example
 
-Three stages over a year of weather for three cities, each an ordinary function with one decorator:
+This example shows a three-stage ETL pipeline computing over a year's worth of weather for three cities:
 
 ```python
-@dat.fn
-def daily_comfort(rev, *, city):                  # score each day
+@dat.fn                           # runs with provenance in the ledger
+def daily_comfort(rev, *, city):  # score each day
     weather = rev.load(f"weather/{city}")
     ...
 
 @dat.fn
-def city_comfort(rev, *, city, start, end):       # count a city's comfortable days
+def city_comfort(rev, *, city, start, end):  # count a city's comfortable days
     days = rev.run("mnt.comfort.stages.daily_comfort", city=city)
     ...
 ```
@@ -58,7 +61,8 @@ def city_comfort(rev, *, city, start, end):       # count a city's comfortable d
 A third, `comfort_report` in `report.py`, picks the most comfortable cities. Asked for the report, everything runs once:
 
 ```python
-report = L.at().reduce(REPORT, over=cities, start="2026-06-01", end="2026-09-01")
+report = L.at().reduce(REPORT, over=cities,
+                       start="2026-06-01", end="2026-09-01")
 # → {'comfortable': '213/1095 days', 'top': ['Austin', 'Boston']}
 # ran: {'daily_comfort': 3, 'city_comfort': 3, 'comfort_report': 1}
 ```
@@ -92,7 +96,7 @@ The full run: [ETL pipelines](DAT%20Demos/demo-etl.ipynb).
 
 1. A `@dat.fn` function is called with its keys.
 2. The ledger looks the call up. If every module and input it recorded still holds at the revision asked, the stored result comes back and nothing runs.
-3. Otherwise a fresh worker process runs it, loading only mounted code and recording every read.
+3. Otherwise a fresh worker process runs it in a sandbox where only the mounted code is loaded and every read is recorded.
 4. A function that builds a dat is handed a fresh folder; it writes its files there and returns `Dat(path)`.
 5. The files go to a store addressed by hash, and the ledger stores the dat as a value whose bytes are its manifest, `{relpath: sha256}`.
 6. Later, `pin` keeps the commit alive and `rerun` rebuilds the result and compares.
