@@ -83,14 +83,14 @@ A stage that declares `path` gets a folder. Whatever it writes there, logs inclu
 
 ```python
 @dat.fn
-def train(rev, *, game, path: Path):
+def train(rev, *, game: str, path: Path) -> Dat:
     (path / "train.log").write_text(...)
     return Dat(path)
 
-rev.run("mnt.demo.train", game="G1").path / "train.log"
+rev.run("mnt.demo_game.etl.logged.train", game="G1").path / "train.log"
 ```
 
-The full run: [ETL pipelines](DAT%20Demos/demo-etl.ipynb).
+The full runs: [ETL pipelines](DAT%20Demos/demo-etl.ipynb), and the log coming back in [Ledger: dats](DAT%20Demos/ledger-dats.ipynb).
 
 ## One call, end to end
 
