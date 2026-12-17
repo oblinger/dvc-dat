@@ -178,6 +178,69 @@ def test_purge_keeps_a_part_placed_a_moment_ago_from_an_old_source(tmp_path):
     assert k._blob_path(h).exists()
 
 
+_SEAL_HELD = """
+import json, sys
+from dvc_dat.ledger.kept import Kept
+root, rec, reused, new_part = json.loads(sys.argv[1])
+k = Kept(root)
+with k.sink() as s:
+    s.write(json.dumps({"files": {"a": reused, "b": new_part}}).encode())
+
+def parts():
+    yield reused, root + "/../part_a"
+    print("placed", flush=True)               # the reused blobs are found, the entry not yet written
+    sys.stdin.readline()
+    yield new_part, root + "/../part_b"
+print(k.seal(dict(rec, hash=s.hash), keep=True, parts=parts()), flush=True)
+"""
+
+_PURGE_LATER = """
+import datetime as dt, json, sys
+import dvc_dat.ledger.kept as kept
+root, settled = json.loads(sys.argv[1])
+real = kept._dt.datetime
+
+class Later(real):                              # this process reads the clock an hour on from `settled`
+    @classmethod
+    def now(cls, tz=None):
+        return real.fromtimestamp(settled + 3600, tz)
+kept._dt.datetime = Later
+print(kept.Kept(root).purge(dt.timedelta(days=7)), flush=True)
+"""
+
+
+def test_purge_keeps_the_blobs_a_concurrent_seal_reuses(tmp_path):
+    import subprocess
+    import sys
+    import time
+
+    k = Kept(tmp_path / "k")
+    (tmp_path / "part_a").write_bytes(b"a part sealed before")
+    (tmp_path / "part_b").write_bytes(b"a new part")
+    a, b = sha(b"a part sealed before"), sha(b"a new part")
+    with k.sink() as s:
+        s.write(json.dumps({"files": {"a": a, "b": b}}).encode())
+    place(tmp_path / "part_a", k._blob_path(a), a)
+    old = k.seal(record(hash=s.hash, sealed_at=stamp(20)), keep=True, parts=[(a, tmp_path / "part_a")])
+    time.sleep(0.05)
+    settled = time.time()                       # the purge below reads every blob placed before this as an hour old
+    time.sleep(0.05)
+    sealer = subprocess.Popen([sys.executable, "-c", _SEAL_HELD,
+                               json.dumps([str(k.root), record(sealed_at=stamp()), a, b])],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        assert sealer.stdout.readline().strip() == "placed", sealer.stderr.read()
+        purge = subprocess.run([sys.executable, "-c", _PURGE_LATER, json.dumps([str(k.root), settled])],
+                               capture_output=True, text=True, timeout=60)
+        assert purge.stdout.strip() == repr([old]), purge.stderr
+    finally:
+        out, err = sealer.communicate("\n", timeout=60)
+    assert sealer.returncode == 0, err
+    entry = k.entry(out.strip())
+    for h in [entry["hash"], *entry["parts"]]:
+        k.get(h)                                # held: the new entry names nothing purged
+
+
 def test_purge_drops_old_and_unreadable_entries_and_unnamed_settled_blobs(tmp_path, monkeypatch):
     k = Kept(tmp_path / "k")
     with k.sink() as s:

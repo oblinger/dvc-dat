@@ -81,12 +81,13 @@ class Kept:
         rec["kept"] = bool(keep)
         rec["parts"] = []
         if keep:
+            b = rec["hash"]
+            self._hold(b)                       # written through sink() before the record, or found there
             names = []
             for h, source in parts:
-                place(source, self._blob_path(h), h, durable=True)
+                if not place(source, self._blob_path(h), h, durable=True):
+                    self._hold(h)               # held already: reused, so as young to purge as one placed now
                 names.append(h)
-            b = rec["hash"]
-            self.blob(b)                        # written through sink() before the record
             rec["parts"] = names
             rec["bytes"] = sum(self._blob_path(n).stat().st_size for n in dict.fromkeys(names + [b]))
         entry = f"{rec['sealed_at'].replace(':', '')}-{time.time_ns():x}-{uuid.uuid4().hex[:8]}"   # sorts by time
@@ -96,6 +97,13 @@ class Kept:
                     self.drop(e["entry"])
         self._write(self._entry_path(entry), json.dumps(rec, indent=1).encode())
         return entry
+
+    def _hold(self, h: str) -> None:
+        """Restart the hour ``purge`` spares the blob ``h`` before a seal's entry names it: its ctime is now (its mtime
+        and bytes unchanged). ``KeyError`` when the cache does not hold it."""
+        p = self.blob(h)
+        st = p.stat()
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 
     def get(self, h: str) -> bytes:
         """One blob by hash; ``KeyError`` when the cache does not hold it (purged)."""
@@ -146,7 +154,8 @@ class Kept:
         """Drop every entry sealed more than ``older`` ago (and every unreadable one), then every blob
         no entry names and placed more than an hour ago (a concurrent ``seal`` may not have written its entry yet).
         A blob's age is its ctime: ``place`` carries the source's mtime over, so a part placed a moment ago can
-        carry an old one."""
+        carry an old one, and a ``seal`` that finds a blob held already touches it (``_hold``), so a reused blob
+        is as young as one placed."""
         cut = _dt.datetime.now(_dt.timezone.utc) - older
         gone = [e["entry"] for e in self.listing() if _sealed_before(e.get("sealed_at"), cut)]
         for entry in gone:
