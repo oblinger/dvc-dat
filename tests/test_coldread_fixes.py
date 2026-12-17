@@ -828,3 +828,28 @@ def test_overwrite_never_deletes_the_root_ledger(world, tmp_path, name):
     with pytest.raises(ValueError, match="ledger"):
         world.create({"dat": {"name": name, "target_exists": "overwrite"}})
     assert (led / "ledger.db").read_text() == "rows" and (led / "art" / "blob").read_text() == "blob"
+
+
+def test_a_rerun_never_empties_the_target_of_a_symlinked_run_folder(world, tmp_path):
+    import os
+
+    world.ns.mount(at="noop", value=lambda dat: None)
+    d = world.create({"dat": {"name": "r", "do": "noop"}})
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "thesis.txt").write_text("months of work\n")
+    os.symlink(str(mine), os.path.join(d.get_path(), "run"))
+    with pytest.raises(FileExistsError, match="symlink"):
+        world._execute(d)
+    assert (mine / "thesis.txt").read_text() == "months of work\n"
+
+
+def test_overwrite_never_deletes_the_root_ledger_named_in_another_case(world, tmp_path):
+    led = tmp_path / "data" / ".ledgers" / "root"
+    led.mkdir(parents=True)
+    (led / "ledger.db").write_text("rows")
+    if not (tmp_path / "data" / ".LEDGERS").exists():
+        pytest.skip("a case-sensitive filesystem: .LEDGERS is another folder")
+    with pytest.raises(ValueError, match="ledger"):
+        world.create({"dat": {"name": ".LEDGERS/root", "target_exists": "overwrite"}})
+    assert (led / "ledger.db").read_text() == "rows"
