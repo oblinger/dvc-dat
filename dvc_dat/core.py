@@ -1515,6 +1515,9 @@ class DatManager:
         """A fresh `run/` sub-dat inside `dat` -- the one before it, if any,
         removed -- with its start facts written, and `dat.run` pointing at it."""
         path = os.path.join(dat.get_path(), RUN_FOLDER)
+        if os.path.islink(path):
+            raise FileExistsError(f"{path}: is a symlink (to {os.path.realpath(path)}); a run is never made through "
+                                  "one, which would empty its target: remove the link")
         os.makedirs(path, exist_ok=True)        # emptied in place, never removed: a `use` meanwhile sees a run
         for old in os.scandir(path):
             if old.is_dir(follow_symlinks=False):
@@ -1655,7 +1658,12 @@ class DatManager:
                                  f"holds {keep!r}; refusing to delete it")
         for folder in self._dat_folders:
             ledgers = os.path.join(folder, ROOT_FOLDER.parent)
-            if _within(real, ledgers):
+            ups, up = [], real                  # `real` and its parents inside the dat folder
+            while _within(up, folder) and up != folder:
+                ups.append(up)
+                up = os.path.dirname(up)
+            # by inode, not by name: `.LEDGERS` on a case-insensitive disk is the same folder
+            if os.path.exists(ledgers) and any(os.path.samefile(u, ledgers) for u in ups):
                 raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, inside "
                                  f"{ledgers!r}, the root ledger's folder; refusing to delete it")
         if not any(f and _within(real, os.path.realpath(f)) for f in (*self._dat_folders, self._art_folder)):
