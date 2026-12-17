@@ -721,3 +721,110 @@ def test_use_never_reads_a_spec_being_written(world, monkeypatch, tmp_path):
     made = world.create({"dat": {"name": "w"}, "v": 1})
     assert seen and made.get_spec()["v"] == 1
 
+
+def test_a_failed_creates_cleanup_keeps_the_real_error_when_a_rival_fills_the_parent(world, monkeypatch, tmp_path):
+    import os
+
+    real = os.rmdir
+
+    def rmdir(p, *a, **k):
+        if os.fspath(p) == str(tmp_path / "data" / "runs" / "new"):
+            os.mkdir(os.path.join(p, "y"))      # another creator claims its folder under the shared parent
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "rmdir", rmdir)
+    with pytest.raises(TypeError):
+        world.create({"dat": {"name": "runs/new/x"}, "v": object()})
+    assert (tmp_path / "data" / "runs" / "new" / "y").is_dir()
+
+
+def test_a_create_whose_parent_a_rivals_cleanup_removed_settles_again(world, monkeypatch, tmp_path):
+    import os
+
+    real, raced = os.mkdir, []
+
+    def mkdir(p, *a, **k):
+        if os.fspath(p) == str(tmp_path / "data" / "runs" / "new" / "x") and not raced:
+            raced.append(p)
+            os.rmdir(os.path.dirname(p))        # a failed create's cleanup removes the parent just made
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    d = world.create({"dat": {"name": "runs/new/x"}, "v": 1})
+    assert raced and Path(d.get_path(), "_spec_.yaml").exists()
+
+
+def test_create_under_a_dangling_symlinked_parent_is_refused(world, tmp_path):
+    import os
+    import signal
+
+    os.symlink(str(tmp_path / "unmounted"), str(tmp_path / "data" / "link"))
+
+    class Looping(BaseException):
+        pass
+
+    def stuck(*_a):
+        raise Looping("create is looping")
+    old = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(5)
+    try:
+        with pytest.raises(FileNotFoundError):
+            world.create({"dat": {"name": "link/x/r"}, "v": 1})
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+
+
+def test_a_load_of_an_alias_keeps_a_subdat_being_placed_inside_it(tmp_path):
+    from dvc_dat.ledger.store import ArtStore, file_sha
+
+    store = ArtStore(tmp_path / "art")
+
+    def stored(**texts):
+        files = {}
+        for name, text in texts.items():
+            f = tmp_path / "src"
+            f.write_text(text)
+            h = file_sha(f)
+            store.put_path(f, h)
+            files[name] = h
+        return files
+    parent = stored(**{"_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n", "out.txt": "parent\n"})
+    child = stored(**{"A.bin": "sorts before the spec\n", "_result_.yaml": "dat: {}\n",
+                      "_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\nx: 1\n", "z.txt": "child\n"})
+    Dat._materialise("aa" * 32, parent, store, "a")
+    real, calls = store.get_to, []
+
+    def get_to(h, dest):
+        real(h, dest)
+        calls.append(dest)
+        if len(calls) == 1:                     # another process loads the alias `a` (its lock is another file)
+            Dat._materialise("aa" * 32, parent, store, "a")
+    store.get_to = get_to
+    d = Dat._materialise("bb" * 32, dict(sorted(child.items())), store, "a/b")
+    assert sorted(p.name for p in d.iterdir()) == sorted(child)
+
+
+@pytest.mark.parametrize("what", ["symlink", "file"])
+def test_re_pointing_a_named_view_that_is_a_symlink_or_a_file_leaves_nothing_aside(tmp_path, what):
+    import os
+
+    store, files = _stored(tmp_path)
+    store.dats.mkdir(parents=True)
+    if what == "symlink":
+        (tmp_path / "elsewhere").mkdir()
+        (store.dats / "games").symlink_to(tmp_path / "elsewhere")
+    else:
+        (store.dats / "games").write_text("not a folder\n")
+    d = Dat._materialise("ab" * 32, files, store, "games")
+    assert os.listdir(store.dats) == ["games"] and not d.is_symlink()
+    assert sorted(p.name for p in d.iterdir()) == ["_spec_.yaml", "out.txt"]
+
+
+@pytest.mark.parametrize("name", [".ledgers/root", ".ledgers/root/art"])
+def test_overwrite_never_deletes_the_root_ledger(world, tmp_path, name):
+    led = tmp_path / "data" / ".ledgers" / "root"
+    (led / "art").mkdir(parents=True)
+    (led / "ledger.db").write_text("rows")
+    (led / "art" / "blob").write_text("blob")
+    with pytest.raises(ValueError, match="ledger"):
+        world.create({"dat": {"name": name, "target_exists": "overwrite"}})
+    assert (led / "ledger.db").read_text() == "rows" and (led / "art" / "blob").read_text() == "blob"
