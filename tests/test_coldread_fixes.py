@@ -648,3 +648,76 @@ def test_create_at_a_name_that_is_a_file_is_refused(world, tmp_path, target_exis
         signal.alarm(0)
         signal.signal(signal.SIGALRM, old)
     assert (tmp_path / "data" / "r").read_text() == "a regular file"
+
+
+# --- burn: races between creators, loads and cleanups ----------------------------------------------
+_RUN_HELD = """
+import json, os, sys
+from dvc_dat import DatManager, Namespace
+data, mods = json.loads(sys.argv[1])
+sys.path.insert(0, mods)
+m = DatManager(dat_folders=[data], ns=Namespace())
+m.run({"dat": {"name": "job", "do": "held.work", "target_exists": "use"}})
+print("ran")
+"""
+
+_HELD_MODULE = """
+import os, time
+here = os.path.dirname(__file__)
+open(os.path.join(here, "ready"), "w").close()      # the creator has made the dat and is loading dat.do
+for _ in range(600):
+    if os.path.exists(os.path.join(here, "go")):
+        break
+    time.sleep(0.05)
+
+def work(dat):
+    open(os.path.join(dat.get_path(), "out.txt"), "w").write("result\\n")
+"""
+
+
+def test_use_refuses_a_dat_another_process_has_made_and_not_yet_run(tmp_path):
+    import json
+    import subprocess
+    import sys
+    import time
+
+    from dvc_dat import DatManager, Namespace
+
+    data, mods = tmp_path / "data", tmp_path / "mods"
+    mods.mkdir()
+    (mods / "held.py").write_text(_HELD_MODULE)
+    a = subprocess.Popen([sys.executable, "-c", _RUN_HELD, json.dumps([str(data), str(mods)])],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        for _ in range(600):
+            if (mods / "ready").exists() or a.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert (mods / "ready").exists(), a.communicate(timeout=5)
+        m = DatManager(dat_folders=[str(data)], ns=Namespace())
+        spec = {"dat": {"name": "job", "do": "held.work", "target_exists": "use"}}
+        with pytest.raises(Exception) as e:
+            m.run(spec)                         # A's spec is written, its run not started
+        assert isinstance(e.value.__cause__, ValueError) and "half-made" in str(e.value.__cause__)
+    finally:
+        (mods / "go").touch()
+        out, err = a.communicate(timeout=60)
+    assert out.strip() == "ran", err
+    again = m.run(spec)
+    assert (Path(again.get_path()) / "out.txt").read_text() == "result\n"
+
+
+def test_use_never_reads_a_spec_being_written(world, monkeypatch, tmp_path):
+    real, seen = Path.write_text, []
+
+    def write_text(self, text, *a, **k):
+        if self.name.startswith("_spec_.yaml") and not seen:
+            real(self, text[: len(text) // 2], *a, **k)        # the write is half done
+            with pytest.raises(ValueError, match="half-made"):
+                world.create({"dat": {"name": "w", "target_exists": "use"}})
+            seen.append(self)
+        return real(self, text, *a, **k)
+    monkeypatch.setattr(Path, "write_text", write_text)
+    made = world.create({"dat": {"name": "w"}, "v": 1})
+    assert seen and made.get_spec()["v"] == 1
+

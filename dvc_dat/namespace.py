@@ -97,10 +97,10 @@ class Namespace:
         world running it (default this namespace's; one namespace may serve several worlds).
 
         Returns `(dat, skip_execution)`; `skip_execution` is True when
-        `dat.target_exists: use` found the dat already there.
+        `dat.target_exists: use` found the dat already there. The dat is made to be run (`_create`'s `to_run`).
         """
         manager = manager or self.manager
-        return manager._create(spec, path=path)
+        return manager._create(spec, path=path, to_run=True)
 
     # -- specs ---------------------------------------------------------------
 

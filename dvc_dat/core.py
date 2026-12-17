@@ -21,6 +21,7 @@ import socket
 import subprocess
 import threading
 import time
+import uuid
 import weakref
 from copy import deepcopy
 import sys
@@ -691,9 +692,11 @@ class DatManager:
         return self._create(spec, path=path, kwargs=kwargs)[0]
 
     def _create(self, spec: Union[Dict, str, None], *, path: Union[str, Path, None] = None,
-                kwargs: Optional[Dict[str, Any]] = None) -> Tuple["Dat", bool]:
+                kwargs: Optional[Dict[str, Any]] = None, to_run: bool = False) -> Tuple["Dat", bool]:
         """`create`, returning `(dat, skipped)`: `skipped` when `dat.target_exists: use` found the
-        dat already there (it is loaded, not made)."""
+        dat already there (it is loaded, not made). `to_run`: `run` makes it, and a dat with a `dat.do` gets an
+        empty `run/` before its spec, so a `use` in another process never takes it for finished before its run has
+        a `dat.run_time`."""
         from .namespace import Namespace
 
         spec = self._spec_of(spec)
@@ -735,13 +738,13 @@ class DatManager:
             _refuse_half_made(expanded_path)
             return self.load(expanded_path), True
         try:
-            return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False
+            return self._made(own, template, target_exists, names, count, dat_class, expanded_path, to_run), False
         except BaseException:
             _drop_claim(expanded_path, parents)
             raise
 
     def _made(self, own: Optional[str], template: str, target_exists: str, names: "Template",
-              count: int, dat_class: Type["Dat"], expanded_path: str) -> "Dat":
+              count: int, dat_class: Type["Dat"], expanded_path: str, to_run: bool = False) -> "Dat":
         """`_create`'s second half: the dat's spec written into the folder `_place` settled on."""
         path = self._resolve_path(expanded_path)
         spec = names.tree(count)
@@ -771,8 +774,12 @@ class DatManager:
                 self._index_forget(self._get_path_name(path))
             shutil.rmtree(path)
         os.makedirs(path, exist_ok=True)
+        if to_run and Dat.get(spec, DAT_DO, None) is not None:
+            os.mkdir(os.path.join(path, RUN_FOLDER))     # its run has not finished: `use` refuses it until it has
         logger.info("Creating Dat %s under path: <%s>", dat_class, path)
-        Path(path, SPEC_YAML).write_text(text)
+        tmp = os.path.join(path, f"{SPEC_YAML}.tmp-{uuid.uuid4().hex[:8]}")
+        Path(tmp).write_text(text)
+        os.replace(tmp, os.path.join(path, SPEC_YAML))   # whole or absent, to a `use` reading it
         return self._load(path, dat_class=dat_class)
 
     def _spec_of(self, spec: Union[Dict, str, None]) -> Dict:
@@ -1507,8 +1514,12 @@ class DatManager:
         """A fresh `run/` sub-dat inside `dat` -- the one before it, if any,
         removed -- with its start facts written, and `dat.run` pointing at it."""
         path = os.path.join(dat.get_path(), RUN_FOLDER)
-        if os.path.exists(path):
-            shutil.rmtree(path)
+        os.makedirs(path, exist_ok=True)        # emptied in place, never removed: a `use` meanwhile sees a run
+        for old in os.scandir(path):
+            if old.is_dir(follow_symlinks=False):
+                shutil.rmtree(old.path)
+            else:
+                os.unlink(old.path)
         os.makedirs(os.path.join(path, WORK_FOLDER))
         spec = {"dat": {"kind": _kind_name(Dat)}}
         Path(path, SPEC_YAML).write_text(yaml.dump(spec, Dumper=_SpecDumper, sort_keys=True))
