@@ -14,6 +14,6 @@ The main design choices behind dvc-dat, and the reason for each.
 | **Git-versioned, sandboxed functions** | A function is loaded from a mounted git repository at a known commit and run in a fresh process that sees only the mounted code. What produced a result is then a commit, not whatever happened to be imported in the caller's process. |
 | **Recorded dependencies** | Each result records its function, its commit, its arguments and every value it read. The record is the provenance: it answers where a value came from, and it decides what a change makes stale. |
 | **Memoised calls** | A call whose function, code and inputs match a recorded result is a hit and returns that result; only a change recomputes, and only its dependents. Re-running a whole experiment costs what changed, not what exists. |
-| **One namespace** | Dats, ledger values, functions and mounted code are all reached by one dotted name (`do.load("catalog.experiment")`), configured once by `.datconfig.yaml`. Code says what it needs by name and never by where it is stored. |
+| **One namespace** | Dats, ledger values, functions and mounted code are all reached by one dotted name (`Dat.ns.load("catalog.experiment")`), configured once by `.datconfig.yaml`. Code says what it needs by name and never by where it is stored. |
 
 How the parts fit together is on [DVC-DAT Architecture](../DAT%20Architecture.md); what each part means in one line is on [DAT Summary](DAT%20Summary.md).

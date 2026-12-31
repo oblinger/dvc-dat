@@ -9,7 +9,9 @@ an absolute path from its root (`${dat.kwargs.game}`). `${ns:a.b.c}` is a
 brace without `$` is plain text: `{asset.pose}` is the string it reads.
 
 ```python
-from dvc_dat import ns
+from dvc_dat import Dat
+
+ns = Dat.ns
 
 ns.expand("runs/${now:%Y-%m}/baseline")     # 'runs/2026-11/baseline'
 ns.expand("${ns:proj.RUN_DIR}/exp")          # through the namespace
@@ -24,7 +26,7 @@ ns.expand("ann/${g}/${kind}/${unique:}",
 |---|---|---|
 | `dvc-dat` | plain text and `${unique:}`, filled by DAT with no OmegaConf | any other `${`, and `\${`, is `ImportError` naming `dvc-dat[expand]`, raised before any folder or row is written |
 | `dvc-dat[expand]` | the whole grammar (omegaconf ≥ 2.3) | — |
-| `dvc-dat[hydra]` | as `[expand]`; `dat run` speaks Hydra's override grammar ([CLI](cli.md)) | — |
+| `dvc-dat[hydra]` | as `[expand]`; `just run` speaks Hydra's override grammar ([CLI](cli.md)) | — |
 
 **The scan.** Every string value of a spec (keys are never read) is one of
 three: *plain* (no `${`), *unique* (every `${` is exactly the eleven
@@ -39,7 +41,7 @@ done: it would seal `${ns:asset.detector}` as a model name.
 
 | Namespace | Reached as | `${ns:…}` resolves through |
 |---|---|---|
-| the default world | `dvc_dat.ns` | `Dat.manager.ns`: imports, then `ns.mount(...)` |
+| the default world | `Dat.ns` | `Dat.manager.ns`: imports, then `ns.mount(...)` |
 | a manager's | `manager.ns` | that manager's mounts and imports |
 | a ledger revision's | `rev.ns`, `t.ns` in a transaction | the ledger's `db/mount` rows at that revision, then imports |
 
