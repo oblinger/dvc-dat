@@ -7,9 +7,10 @@ demo folders included (the ledger's own repo is infrastructure, like
 name is ``[project].name`` of the ``pyproject.toml`` at its root, normalised
 (``dvc_dat`` -> ``dvc-dat``), else the checkout folder's name. ``Checkout`` holds
 the commit at HEAD, whether tracked files are modified (``dirty``: none whose
-path the repo's ``.gitattributes`` marks ``dat-noncode``, as ``core._code_of``), and the
-checkout ``path`` a mount's ``db/root`` resolves under. The commit is read on
-every call, never cached: a notebook commits mid-session. The one exception is
+path the repo's ``.gitattributes`` marks ``dat-noncode``, as ``core._code_of``; an untracked file is
+no part of it, and ``untracked`` asks of the files that ran), and the checkout ``path`` a mount's
+``db/root`` resolves under. The commit is read on every call, never cached: a notebook commits
+mid-session. The one exception is
 ``pinned()``: inside it (one memo lookup, one name's resolution) every call shares
 one discovery, made again only when the process has imported a module since (a memo hit discovered nine times, each a few git calls and a ``realpath`` per module).
 
@@ -34,7 +35,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
 
 try:
@@ -264,6 +265,29 @@ def code_at(top: str) -> Checkout:
     commit = _git(top, "rev-parse", "HEAD")
     dirty = bool(_git(top, "status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHSPEC))
     return Checkout(None, commit, dirty, Path(top))
+
+
+def untracked(folder: str, files: Iterable[Any]) -> List[str]:
+    """Those of ``files``, code that ran, that the checkout holding ``folder`` does not track: relative to
+    ``folder``, sorted. ``Checkout.dirty`` leaves untracked files out, since a stray one is no code that ran; code
+    that did run must be in the commit that vouches for it, one git ignores too. Not asked of a file outside
+    ``folder``, one in ``site-packages`` (the environment's, not the repo's), or one marked ``dat-noncode``."""
+    root = os.path.realpath(folder)
+    rels = set()
+    for f in files:
+        parent, base = os.path.split(os.path.abspath(f))
+        path = os.path.join(os.path.realpath(parent), base)     # the file's own link kept: git tracks the link
+        if path.startswith(root + os.sep) and not {"site-packages", "dist-packages"} & set(Path(path).parts):
+            rels.add(os.path.relpath(path, root).replace(os.sep, "/"))
+    if not rels:
+        return []
+    out = _git(root, "ls-files", "-z", "--others", "--", *(f":(literal){r}" for r in sorted(rels)))
+    found = [r for r in (out or "").split("\0") if r]
+    if not found:
+        return []
+    attrs = (_git(root, "check-attr", "-z", NONCODE_ATTR, "--", *found) or "").split("\0")
+    noncode = {path for path, value in zip(attrs[::3], attrs[2::3]) if value == "set"}
+    return [r for r in found if r not in noncode]
 
 
 def _skip_roots() -> list:

@@ -15,9 +15,10 @@
 # config folder is the import root (PYTHONPATH). Exit 3 when no
 # .datconfig.yaml is above the working directory.
 #
-# With a `ledger:` line or a `ledgers:` section, `run` runs TARGET through the active ledger:
-# found if computed before from the same inputs by the same code, else run
-# and sealed; `alias=NAME` names the result. Without one it records nothing.
+# With `namespace: ledger` in the config, `run` runs TARGET through the active ledger
+# ($DAT_LEDGER, else the config's `default:`: a name registered on the ledger `root:` names,
+# or a location): found if computed before from the same inputs by the same code, else run
+# and sealed; `alias=NAME` names the result. Without it, it records nothing.
 
 # run TARGET [ARG ...] [KEY=VALUE ...]: a mounted name, a dotted function, a spec
 [no-cd]
@@ -74,7 +75,7 @@ mounts *args:
 
 # The ledger verbs: each is `python -m dvc_dat.ledger.recipes VERB`,
 # one ledger call (`Ledger()`, the active ledger: $DAT_LEDGER, else the nearest
-# .datconfig.yaml's `ledgers:` default or `ledger:`), run from the working directory. The interpreter is
+# .datconfig.yaml's `default:`), run from the working directory. The interpreter is
 # $DAT_PYTHON, else .venv/bin/python beside the justfile, else python3. A
 # project that keeps its own recipe of one of these names calls the module
 # instead. Keys and preds: `k=v`, v JSON, else the text as typed.

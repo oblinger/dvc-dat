@@ -338,8 +338,8 @@ def remote_of(co: Path) -> str:
 
 def ensure_tag(co: Path, commit: str) -> bool:
     """The tag ``dat/<commit12>`` on ``commit`` in ``co``, pushed: made and pushed when absent (one push per
-    commit; a failed push removes the tag, so a later pin pushes again); present, taken as pushed. Returns
-    whether a push happened."""
+    commit; no remote makes no tag and a failed push removes it, so a later pin pushes again); present, taken as
+    pushed. Returns whether a push happened."""
     tag = tag_of(commit)
     if not has_commit(co, commit):
         raise NotPinned(f"commit {commit[:12]} is unknown to the checkout of {co} (gone with a deleted branch?); "
@@ -349,13 +349,18 @@ def ensure_tag(co: Path, commit: str) -> bool:
         if at.stdout.strip() != commit:
             raise NotPinned(f"tag {tag} is on {at.stdout.strip()[:12]}, not {commit[:12]}; a tag names one commit")
         return False
-    git(co, "tag", tag, commit)
     remote = remote_of(co)
-    push = _git(co, "push", remote, f"refs/tags/{tag}", timeout=GIT_TIMEOUT)
-    if push.returncode != 0:
-        _git(co, "tag", "-d", tag)
-        raise NotPinned(f"git push {remote} refs/tags/{tag} in {co} failed: {(push.stderr or push.stdout).strip()}; "
-                        "the commit is not pinned")
+    git(co, "tag", tag, commit)
+    pushed = False
+    try:
+        push = _git(co, "push", remote, f"refs/tags/{tag}", timeout=GIT_TIMEOUT)
+        if push.returncode != 0:
+            raise NotPinned(f"git push {remote} refs/tags/{tag} in {co} failed: "
+                            f"{(push.stderr or push.stdout).strip()}; the commit is not pinned")
+        pushed = True
+    finally:
+        if not pushed:                              # refused, timed out or interrupted: a tag left would read as pushed
+            _git(co, "tag", "-d", tag)
     return True
 
 
