@@ -16,8 +16,9 @@ function's top-level package for installed code (``geometry``). Immutable: acces
 
 The version is read as a module attribute after import, never parsed from source, and a declared
 version counts only from a clean checkout: when the checkout holding the code has modified
-tracked files, the version is ``<commit 8>+dirty`` whatever ``__version__`` says (mounted: the last
-commit that touched the loaded files, else HEAD; installed: the checkout's HEAD). Clean, mounted: the root
+tracked files, or does not track one of the code's own, the version is ``<commit 8>+dirty``
+whatever ``__version__`` says (mounted: the last commit that touched the loaded files, else HEAD;
+installed: the checkout's HEAD). Clean, mounted: the root
 package's ``__version__``; else the last commit that touched the loaded files (8 hex, ``+dirty`` when one
 differs from HEAD); else ``#`` + 8 hex of the hash. Clean or outside any checkout (a wheel), installed:
 ``__version__`` on the top-level package; else the version of the distribution providing it; else the
@@ -37,7 +38,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .codec import canonical, sha256
-from .env import Env, _git, code_at
+from .env import Env, _git, code_at, untracked
 from .value import Value
 
 if TYPE_CHECKING:
@@ -166,13 +167,13 @@ def lock_of(checkout: Optional[Path]) -> Optional[str]:
 
 
 def mounted_version(attr: Any, checkout: Path, files: Sequence[str], ident: str) -> str:
-    """The mounted ladder: a dirty checkout, ``<commit 8>+dirty`` (the last commit touching ``files``,
-    else HEAD); else the root's ``__version__``; else the last commit touching ``files`` (``+dirty``);
-    else ``#`` + 8 hex of ``ident`` (the code's hash)."""
+    """The mounted ladder: a dirty checkout or one of ``files`` untracked, ``<commit 8>+dirty`` (the last
+    commit touching ``files``, else HEAD); else the root's ``__version__``; else the last commit touching
+    ``files`` (``+dirty``); else ``#`` + 8 hex of ``ident`` (the code's hash)."""
     last = _git(str(checkout), "log", "-1", "--format=%h", f"--abbrev={SHORT}", "--", *files)
     if attr is not None:
         co = code_at(str(checkout))
-        if not co.dirty:
+        if not co.dirty and not untracked(str(checkout), [checkout / f for f in files]):
             return str(attr)
         head = last or (co.commit or "")[:SHORT]
         return head[:SHORT] + "+dirty" if head else "#" + ident[:SHORT]

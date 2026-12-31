@@ -16,6 +16,7 @@ import pytest
 
 import backends
 from dvc_dat.ledger import Differed, Head, NotPinned, Rerun, Rev, Value, set_env_provider
+from dvc_dat.ledger import pin as pin_mod
 from dvc_dat.ledger.env import Env, code_at, platform_record, platform_tag
 from dvc_dat.ledger.pin import (DIFFERED_DETERMINISTIC, DIFFERED_NONDETERMINISTIC, PINNED, REPRODUCED, RERUN,
                                 RERUNNABLE, tag_of)
@@ -176,6 +177,37 @@ def test_a_refused_push_raises_and_writes_nothing(world):
     assert w.L.at().id == top
     assert git(w.repo, "tag", "-l", "dat/*") == "", "the local tag goes with the failed push"
     assert git(w.remote, "tag", "-l", "dat/*") == ""
+
+
+def test_with_no_remote_a_pin_fails_every_time_and_leaves_no_tag(world):
+    w = world
+    v = run(w, "double", n=2)
+    git(w.repo, "remote", "remove", "origin")
+    top = w.L.at().id
+    for _ in range(2):
+        with pytest.raises(NotPinned, match="no remote"):
+            w.L.at().pin(v)
+        assert git(w.repo, "tag", "-l", "dat/*") == ""
+    assert w.L.at().id == top and w.L.at().get(v.subject, RERUNNABLE) is None
+    git(w.repo, "remote", "add", "origin", str(w.remote))
+    w.L.at().pin(v)
+    assert git(w.remote, "tag", "-l", "dat/*") == tag_of(w.commit)
+
+
+def test_a_push_that_times_out_leaves_no_tag(world, monkeypatch):
+    w = world
+    v = run(w, "double", n=2)
+    real = pin_mod._git
+
+    def hung(cwd, *args, **kw):
+        if args[0] == "push":
+            raise NotPinned("git push: timed out")
+        return real(cwd, *args, **kw)
+
+    monkeypatch.setattr(pin_mod, "_git", hung)
+    with pytest.raises(NotPinned, match="timed out"):
+        w.L.at().pin(v)
+    assert git(w.repo, "tag", "-l", "dat/*") == ""
 
 
 def test_a_hand_seal_and_an_unknown_commit_are_refused(world):

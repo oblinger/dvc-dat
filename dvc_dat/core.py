@@ -33,7 +33,7 @@ import yaml
 from .expand import UNIQUE_REF, Template, has_unique, refuse_old_name
 from .ledger import hooks
 from .ledger.codec import NO_DEFAULT, dotted_get, dotted_set
-from .ledger.env import CODE_PATHSPEC
+from .ledger.env import CODE_PATHSPEC, untracked
 from .ledger.ledger import refuse_removed
 from .ledger.value import FrozenPreds, Value, check_name
 
@@ -411,8 +411,9 @@ def _git(folder: str, *args: str) -> Optional[str]:
 def _code_of(fn: Callable) -> Optional[Dict[str, Any]]:
     """`{branch, commit, dirty}` of the git checkout holding `fn`'s source, or None
     when it has no source file or the file is not in a checkout.  `branch` is None
-    on a detached HEAD; `dirty` counts tracked files only, and none whose path
-    the repo's `.gitattributes` marks `dat-noncode`."""
+    on a detached HEAD; `dirty` counts the tracked files and `fn`'s own source file,
+    which the commit must hold (another untracked file does not count), and none
+    whose path the repo's `.gitattributes` marks `dat-noncode`."""
     try:
         source = inspect.getsourcefile(inspect.unwrap(fn))
     except TypeError:
@@ -426,7 +427,7 @@ def _code_of(fn: Callable) -> Optional[Dict[str, Any]]:
     branch = _git(folder, "rev-parse", "--abbrev-ref", "HEAD")
     status = _git(folder, "status", "--porcelain", "--untracked-files=no", "--", *CODE_PATHSPEC)
     return {"branch": None if branch in (None, "HEAD") else branch,
-            "commit": commit, "dirty": bool(status)}
+            "commit": commit, "dirty": bool(status) or bool(untracked(folder, [source]))}
 
 
 def _write_run(run: "Dat") -> None:
@@ -1298,8 +1299,9 @@ class DatManager:
     def code_of(fn: Callable) -> Optional[Dict[str, Any]]:
         """`{branch, commit, dirty}` of the git checkout holding `fn`'s source, as a run records it in `dat.code`.
 
-        `branch` is `None` on a detached HEAD; `dirty` counts tracked files outside the paths the repo's
-        `.gitattributes` marks `dat-noncode` (`CODE_PATHSPEC`). `None` when the source is outside a checkout.
+        `branch` is `None` on a detached HEAD; `dirty` counts tracked files, and `fn`'s own source file when
+        it is untracked, outside the paths the repo's `.gitattributes` marks `dat-noncode` (`CODE_PATHSPEC`).
+        `None` when the source is outside a checkout.
         """
         return _code_of(fn)
 

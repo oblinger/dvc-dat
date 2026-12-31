@@ -30,13 +30,13 @@ import math
 import os
 import shutil
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .claim import PREDICATE as REPRODUCIBLE, claim_text, clauses, widens
 from .codec import canonical, dotted_get, hash_text, ref_text, sha256
-from .env import Env, current_env, pinned, platform_items, repo_of
+from .env import Env, current_env, pinned, platform_items, repo_of, untracked
 from .errors import ConfinedWrite, NotClean, NotEvaluated
 from .policy import EXACT_FIELDS
 from .code import Code
@@ -134,10 +134,20 @@ class RunTrace:
 def clock_of(fn: "Fn", code: Code) -> Optional[Tuple[str, str, str, str]]:
     """``(repo, package, version, commit)`` of ``code`` as ``fn`` ran it: the repo its checkout is (the
     mount's for sandboxed code), the package whose declared version it is (``code.package``), that version
-    and the checkout's commit at load; ``None`` outside any checkout or with no declared version."""
+    and the checkout's commit at load; ``None`` outside any checkout, with no declared version, or when a module
+    a sandboxed run loaded is untracked."""
+    from .sandbox import unguarded
+
     repo = fn._info.get("repo") if fn.code.sandboxed else repo_of(fn.env, fn.module)
     if not repo or not code.commit or code.package is None:
         return None
+    if fn.code.sandboxed and (late := set(code.modules) - set(fn.code.modules)):
+        co = fn.env.code.get(repo)              # what the run loaded beside the closure its version was judged by
+        if co is not None and co.path is not None:
+            with unguarded():
+                if untracked(str(co.path), [Path(co.path) / m for m in late if m.endswith(".py")
+                                            and not m.startswith("py:")]):
+                    return None
     return (repo, code.package, code.version, code.commit)
 
 
@@ -664,14 +674,19 @@ def _closure_files(modname: str, src: Path, env: Env) -> Tuple[Path, Path, List[
     ``sys.path`` entry its top-level package sits in, ``within`` its checkout (else ``root``)."""
     from .sandbox import static_closure
 
-    parts = modname.split(".")
-    root = src.parent if src.name != "__init__.py" else src.parent.parent
-    for _ in parts[1:]:
-        root = root.parent
+    root = _import_root(modname, src)
     repo = repo_of(env, src)
     co = env.code.get(repo) if repo else None
     within = co.path if co is not None and co.path is not None else root
     return root, within, list(static_closure(root, modname, within).values())
+
+
+def _import_root(modname: str, src: Path) -> Path:
+    """The folder the module ``modname`` at ``src`` is imported from: its top-level package's parent."""
+    root = src.parent if src.name != "__init__.py" else src.parent.parent
+    for _ in modname.split(".")[1:]:
+        root = root.parent
+    return root
 
 
 def installed_code(modname: str, src: Path, env: Env) -> Code:
@@ -691,7 +706,11 @@ def installed_code(modname: str, src: Path, env: Env) -> Code:
         repo = repo_of(env, src)
         co = env.code.get(repo) if repo else None
         top = modname.split(".")[0]
-        version = installed_version(top, env, repo, identity_hash(modules, None))
+        seen = env
+        if repo is not None and co is not None and co.path is not None and not co.dirty \
+                and untracked(str(co.path), [src, *files]):
+            seen = replace(env, code={**env.code, repo: replace(co, dirty=True)})
+        version = installed_version(top, seen, repo, identity_hash(modules, None))
         declared = version == declared_version(top)
         lock = lock_of(co.path) if co is not None else None
     return Code({"modules": modules, "mounts_hash": None, "mounts": {},
@@ -979,6 +998,16 @@ class Fn:
 
         return import_mounted(self)
 
+    def _untracked(self, env: Env, repo: Optional[str]) -> List[str]:
+        """The files of this function's code (its own and its ``code``'s modules) that ``repo``'s checkout does not
+        track, relative to it."""
+        co = env.code.get(repo) if repo else None
+        if co is None or co.path is None:
+            return []
+        base = Path(co.path) if self.code.sandboxed \
+            else Path(os.path.realpath(_import_root(source_of(self.name, self._obj)[0], self.module)))
+        return untracked(str(co.path), [self.module, *(base / m for m in self.code.modules)])
+
     def _check_code(self, plain: "Rev", env: Env, repo: Optional[str]) -> str:
         """The base-mode gate, always (no byte record of what ran): code in a clean checkout."""
         if repo is None:
@@ -988,6 +1017,9 @@ class Fn:
         if code.dirty:
             raise NotEvaluated(f"{self.name}: the checkout of {repo} has uncommitted changes; a result would "
                                "carry false provenance")
+        if stray := self._untracked(env, repo):
+            raise NotEvaluated(f"{self.name}: the checkout of {repo} does not track {', '.join(stray)}, so its commit "
+                               "does not hold the code; commit it first")
         return repo         # a db/repo/<repo> db/commit row names a clean run, not where evals may run
 
     def _run_base(self, plain: "Rev", kw: Dict[str, Any], enc: str, save: Any,
@@ -1005,6 +1037,7 @@ class Fn:
             self._check_code(plain, env, repo)
         if self.kind == "dat":
             return self._run_dat(plain, kw, enc, save, name, env, repo)
+        stray = self._untracked(env, repo) if save is False else []     # as the body starts, as ``env``
         rec: Dict[str, str] = {}
         frame = RunFrame(plain, rec, enc)
         work = work_folder() if self._takes_path else None
@@ -1021,7 +1054,7 @@ class Fn:
             if repo is not None:
                 trace[f"code/{repo}"] = code_token(env.code[repo].commit)
             if save is False:
-                dirty = bool(repo is not None and env.code[repo].dirty)
+                dirty = bool(repo is not None and (env.code[repo].dirty or stray))
                 return attach_run(value, run_trace(self, plain, trace, enc, "eval:unsandboxed", self.code,
                                                    repo=repo, dirty=dirty, reduce=reduce))
             value = seal_entry(self, plain, value, trace, enc, "eval:unsandboxed", self.code, into=save,
@@ -1039,6 +1072,7 @@ class Fn:
         from .trace import RunFrame, running
         from .txn import code_token
 
+        stray = self._untracked(env, repo) if save is False else []     # as the body starts, as ``env``
         rec: Dict[str, str] = {}
         work = work_folder()
         value: Any = None
@@ -1054,7 +1088,7 @@ class Fn:
             if repo is not None:
                 trace[f"code/{repo}"] = code_token(env.code[repo].commit if repo in env.code else None)
             if save is False:
-                dirty = bool(repo is not None and repo in env.code and env.code[repo].dirty)
+                dirty = bool(repo is not None and repo in env.code and (env.code[repo].dirty or stray))
                 value = attach_run(dat, run_trace(self, plain, trace, enc, "eval:unsandboxed", self.code,
                                                   repo=repo, dirty=dirty))
             else:
@@ -1150,6 +1184,8 @@ def check_clean(fn: Fn, plain: "Rev", env: Env) -> None:
         raise NotClean(f"{fn.name}: clean=True, and its code ({fn.module}) is in no git checkout here")
     if code.dirty:
         raise NotClean(f"{fn.name}: clean=True, and the checkout of {repo} has uncommitted changes")
+    if stray := fn._untracked(env, repo):
+        raise NotClean(f"{fn.name}: clean=True, and the checkout of {repo} does not track {', '.join(stray)}")
     c = plain.get(f"db/repo/{repo}", "db/commit")
     if c is None:
         raise NotClean(f"{fn.name}: clean=True, and rev {plain.id} names no db/repo/{repo} db/commit "
