@@ -125,7 +125,7 @@ Dats and artifacts share one namespace and one index, `_index_.json`: every arti
 
 
 ## Configuration
-`.datconfig.yaml` is found walking up from the working directory or `start`; an empty file is a complete config, and its folder is the project's import root, put first on `sys.path`. It is the one config file: an override file beside it is `ValueError`, and the environment wins over it. An unknown key is `ValueError` naming the file and the known keys; a removed one (`ledger:`, `ledgers:`, 2.63) names its replacement.
+`.datconfig.yaml` is found walking up from the working directory or `start`; an empty file is a complete config, and its folder is the project's import root, put first on `sys.path`. It is the one config file: an override file beside it is `ValueError`, and the environment wins over it. An unknown key is `ValueError` naming the file and the known keys; a removed one (`ledger:`, `ledgers:`, `stores:`) names its replacement.
 
 | Key | Means | Default |
 | --- | --- | --- |
@@ -137,7 +137,8 @@ Dats and artifacts share one namespace and one index, `_index_.json`: every arti
 | `run` | The command `just run` hands its arguments to | none |
 | `root` | The root ledger, a folder or a Postgres DSN, whose registry names every other ledger; read by `ledgers` and `L` ([DAT Ledger § Many ledgers](ledger.md#Many%20ledgers)) | a SQLite root at `.ledgers/root` under the first dat folder, made on first use |
 | `default` | The active ledger when `DAT_LEDGER` is unset: a name (`root`, or one registered on root) or a location | none |
-| `stores` | `{local: <name>}`: the store a value's bytes go to when nothing else says ([DAT Ledger](ledger.md)) | none |
+| `backends` | The modules that register the ledger's URI schemes ([DAT Ledger § Backends](ledger.md#Backends)) | none |
+| `cache` | The folder a Postgres ledger's bytes are cached under; `DAT_CACHE` wins over it | none |
 | `mounts` | Prefix-to-folder mounts the ledger asserts as rows; read by `Ledger()` | none |
 | `namespace` | `ledger`: the project's names are its active ledger's `db/mount` rows (`LedgerNamespace`, `Dat.ns.mount` refused); the one switch ([DAT Ledger § Many ledgers](ledger.md#Many%20ledgers)) | plain |
 

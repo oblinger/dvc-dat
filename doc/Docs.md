@@ -13,6 +13,8 @@ description: "The spine of dvc-dat's documentation: every page a user of the lib
 | ETL Demo                               | [demo-etl](DAT%20Demos/demo-etl.ipynb), [demo-walkthrough](DAT%20Demos/demo-walkthrough.ipynb), [demo-dats](DAT%20Demos/demo-dats.ipynb)                                                                                                                               |
 | Design                                 | [Design notes](Design/DAT%20Design%20Notes.md), [Summary](Design/DAT%20Summary.md), [Architecture](DAT%20Architecture.md) |
 | Website                                | [index](index.md), [api/index](api/index.md), [concepts](concepts.md), [cli](cli.md), [spec-format](spec-format.md), [expand](expand.md), [mount-commands](mount-commands.md), [about](about.md)                                                                                              |
+| Guide, how-to                          | [guide](guide.md), [how-to](how-to.md), [how-to-ledger](how-to-ledger.md), [how-to-referenceable](how-to-referenceable.md), [how-to-why-ran](how-to-why-ran.md), [how-to-recover](how-to-recover.md), [how-to-copy](how-to-copy.md), [troubleshooting](troubleshooting.md), [glossary](glossary.md) |
+| Contributing                           | [files](files.md), [testing](testing.md) |
 | .                                      |                                                                                                                                                                                                                                                                        |
 
 # DAT Doc

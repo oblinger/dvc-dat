@@ -33,6 +33,7 @@ nav:
   - Overview: index.md
   - Tour: tour.md
   - Concepts: concepts.md
+  - Guide: guide.md
   - Tutorials:
       - tutorials.md
       - API walkthrough: DAT Demos/api-walkthrough.ipynb
@@ -49,10 +50,16 @@ nav:
       - how-to.md
       - Install, run and test: install.md
       - Use a ledger: how-to-ledger.md
+      - Find why a dat is not referenceable: how-to-referenceable.md
+      - Find why a call ran again: how-to-why-ran.md
+      - Save a result after a failed write: how-to-recover.md
+      - Copy a result to another ledger: how-to-copy.md
+      - Troubleshooting: troubleshooting.md
       - Command line: cli.md
       - Mounts: mount-commands.md
       - "The {} grammar": expand.md
       - Spec format: spec-format.md
+      - Glossary: glossary.md
   - API:
       - api/index.md
       - Dat, DatManager, DatContainer: api/core.md
@@ -64,6 +71,9 @@ nav:
       - Architecture: DAT Architecture.md
       - Design notes: Design/DAT Design Notes.md
       - Summary: Design/DAT Summary.md
+  - Contributing:
+      - Files map: files.md
+      - Testing: testing.md
   - About: about.md
 
 plugins:

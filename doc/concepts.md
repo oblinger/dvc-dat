@@ -431,8 +431,8 @@ manager: mylab.store.Store
 run: .venv/bin/python -m mypkg.main
 ```
 
-Those six keys, with the ledger's four — `ledger`, `ledgers`, `mounts`,
-`namespace` — are the whole file, plus any key the named `manager` class lists
+Those six keys, with the ledger's six — `root`, `default`, `mounts`, `backends`,
+`cache`, `namespace` — are the whole file, plus any key the named `manager` class lists
 in its `CONFIG_KEYS`; an empty file is a complete config.
 An unrecognized key is an error naming the file, the key and the known keys —
 a typo is never silently ignored. The config's folder is the project's import
