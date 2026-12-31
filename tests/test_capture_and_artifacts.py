@@ -246,6 +246,13 @@ class TestNoNameAndDedupe:
         with pytest.raises(ValueError, match="with type"):
             m.save_artifact(clip, type="os.path.basename", name="video/G1-as-name")
         assert isinstance(m.load(m.save_artifact(clip, name="video/G1-b")), VideoClip)
+        assert m.load_path("video/G1-b").read_bytes() == b"frames"
+
+    def test_bytes_stored_with_no_type_refuse_one_later(self, m, clip):
+        m.save_artifact(clip, name="video/G1")
+        with pytest.raises(ValueError, match="with type None"):
+            m.save_artifact(clip, type=VideoClip, name="video/G1-as-clip")
+        assert not m.exists("video/G1-as-clip")
 
 
 class TestIndex:

@@ -108,7 +108,10 @@ function's own file is untracked, blind to paths its `.gitattributes` marks
 the run's scratch, and the working directory while the code runs: a file the
 code writes without naming a place lands there. The working directory belongs
 to the whole process, so one process runs one dat at a time: running dats in
-several threads of one process is not supported. `dat.run` is the sub-dat
+several threads of one process is not supported. Two overlapping runs move
+each other's working directory: a relative path lands in the other run's
+`work/`, and the process can be left in one after both end. Use a process per
+run; a run nested inside another, on its thread, is fine. `dat.run` is the sub-dat
 (`None` for a dat filled by hand).
 
 The run is **not content**. `dat.sha256` leaves `run/` out, as it leaves out
@@ -301,7 +304,9 @@ are not stored again**: saving them under a new name adds that name as a
 second key and copies nothing; the same hash with a different byte size is
 refused. The stored bytes keep one type and one file name: a second name
 saved with no type takes the first save's type and payload file name, so a
-load of it hands the payload to that type rather than returning a `Path`.
+load of it hands the payload to that type rather than returning a `Path`. A
+type other than the first save's, or any type when that save had none, is
+`ValueError`.
 `load_path(name)` returns the payload's path — or a dat's folder —
 and builds nothing, recorded like a `load`.
 
@@ -342,8 +347,9 @@ with m.recording(dat):
     cfg = m.load_artifact("assets/lock")   # recorded in dat
 ```
 
-Recording is per thread and per task (a `contextvars` stack), so two runs
-at once never mix their maps.
+Recording is per thread and per task (a `contextvars` stack), so two
+`recording` blocks at once never mix their maps. Runs still take one process
+each: they share the working directory ([The run](#The%20run)).
 
 ## Templates: `dat.base`
 
