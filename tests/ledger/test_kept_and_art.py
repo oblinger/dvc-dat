@@ -241,6 +241,26 @@ def test_purge_keeps_the_blobs_a_concurrent_seal_reuses(tmp_path):
         k.get(h)                                # held: the new entry names nothing purged
 
 
+def test_purge_passes_over_a_temp_file_a_concurrent_seal_has_renamed(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    k = Kept(tmp_path / "k")
+    blobs = tmp_path / "k" / "blobs"
+    blobs.mkdir(parents=True)
+    tmp = blobs / f"{sha(b'x')}.tmp-0a1b2c3d"
+    tmp.write_bytes(b"x")
+    real = Path.iterdir
+
+    def iterdir(self):
+        listed = list(real(self))
+        if self == blobs:
+            tmp.replace(blobs / sha(b"x"))          # the seal's rename, just after the purge listed the folder
+        return iter(listed)
+    monkeypatch.setattr(Path, "iterdir", iterdir)
+    assert k.purge(dt.timedelta(days=7)) == []
+    assert (blobs / sha(b"x")).exists()
+
+
 def test_purge_drops_old_and_unreadable_entries_and_unnamed_settled_blobs(tmp_path, monkeypatch):
     k = Kept(tmp_path / "k")
     with k.sink() as s:

@@ -853,3 +853,25 @@ def test_overwrite_never_deletes_the_root_ledger_named_in_another_case(world, tm
     with pytest.raises(ValueError, match="ledger"):
         world.create({"dat": {"name": ".LEDGERS/root", "target_exists": "overwrite"}})
     assert (led / "ledger.db").read_text() == "rows"
+
+
+def test_re_pointing_a_named_view_that_is_a_symlink_leaves_its_targets_subdats(tmp_path):
+    import os
+
+    store, files = _stored(tmp_path)
+    store.dats.mkdir(parents=True)
+    mine = tmp_path / "elsewhere"
+    for rel, text in {"_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n", "notes.txt": "mine\n",
+                      "sub/_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n", "sub/out.txt": "a subdat\n",
+                      "deep/er/_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n"}.items():
+        (mine / rel).parent.mkdir(parents=True, exist_ok=True)
+        (mine / rel).write_text(text)
+
+    def tree():
+        return {p.relative_to(mine).as_posix(): p.read_bytes() if p.is_file() else None for p in mine.rglob("*")}
+    before = tree()
+    (store.dats / "games").symlink_to(mine)
+    d = Dat._materialise("ab" * 32, files, store, "games")
+    assert tree() == before
+    assert os.listdir(store.dats) == ["games"] and not d.is_symlink()
+    assert sorted(p.name for p in d.iterdir()) == ["_spec_.yaml", "out.txt"]

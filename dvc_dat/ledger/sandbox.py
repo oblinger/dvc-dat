@@ -516,28 +516,36 @@ def mounted_code(plain: "Rev", env: Env, m: Mount, modname: str, mods: Dict[str,
 
 def root_version(plain: "Rev", env: Env, prefix: str) -> Optional[str]:
     """The mounted root package's ``__version__``, read after importing it the way a run does: in a
-    forked child of the warm server, confined (in the worker itself, here), leaving nothing imported.
+    forked child of the warm server, confined, leaving nothing imported here. A worker asks the server for such a
+    child too, unless its body has the root loaded already: importing the root in the worker and dropping what that
+    added would have the body load ``numpy`` (any C extension) a second time, which breaks it, and keeping it would
+    hide from the run's ``code`` what the body loads itself.
     On a ledger read by name: ``None``, since nothing runs there and its mount may be none of this run's."""
     if plain.ledger.read_only:
         return None
-    if IN_WORKER:
-        return import_version(prefix)
-    return _server().version(plain, prefix, env)
+    if not IN_WORKER:
+        return _server().version(plain, prefix, env)
+    if prefix in sys.modules:
+        return _declared(sys.modules[prefix])
+    assert _UPSTREAM is not None                    # set in every child before it serves (``_fork_call``)
+    with unguarded():
+        return _UPSTREAM.version(plain, prefix, env)
+
+
+def _declared(root: Any) -> Optional[str]:
+    v = getattr(root, "__version__", None)
+    return None if v is None else str(v)
 
 
 def import_version(prefix: str) -> Optional[str]:
-    """In the worker: import ``prefix`` through the mounts, confined, read ``__version__``, and drop
-    every module the import added, so a run's own loads are counted as before."""
-    before = set(sys.modules)
+    """In a child forked for this alone: import ``prefix`` through the mounts, confined, and read
+    ``__version__``. What the import added stays loaded, and goes with the child."""
     old = STATE.guard
     STATE.guard = True
     try:
-        v = getattr((_REAL_IMPORT_MODULE or importlib.import_module)(prefix), "__version__", None)
+        return _declared(importlib.import_module(prefix))
     finally:
         STATE.guard = old
-        for n in set(sys.modules) - before:
-            del sys.modules[n]
-    return None if v is None else str(v)
 
 
 def sandbox_code_at(rev: "Rev", name: str, modules: Dict[str, str]) -> Optional[str]:

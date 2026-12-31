@@ -167,7 +167,13 @@ class Kept:
         settled = _dt.datetime.now().timestamp() - 3600
         folder = self.root / "blobs"
         for p in (folder.iterdir() if folder.is_dir() else []):
-            if p.name not in live and not p.name.endswith(".tmp") and p.stat().st_ctime < settled:
+            if p.name in live or p.name.endswith(".tmp"):
+                continue
+            try:
+                placed = p.stat().st_ctime
+            except FileNotFoundError:           # a concurrent seal's temp file, renamed since, or another purge's
+                continue
+            if placed < settled:
                 p.unlink(missing_ok=True)
         return gone
 

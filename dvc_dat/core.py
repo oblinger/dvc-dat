@@ -1521,7 +1521,7 @@ class DatManager:
             raise FileExistsError(f"{path}: is a symlink (to {os.path.realpath(path)}); a run is never made through "
                                   "one, which would empty its target: remove the link")
         os.makedirs(path, exist_ok=True)        # emptied in place, never removed: a `use` meanwhile sees a run
-        for old in os.scandir(path):
+        for old in list(os.scandir(path)):      # listed whole first: a listing read while deleting can skip entries
             if old.is_dir(follow_symlinks=False):
                 shutil.rmtree(old.path)
             else:
@@ -2596,17 +2596,17 @@ class _DatPreds(dict):
 
 def _clear(dest: Path, files: Dict[str, str]) -> None:
     """Move the folder `dest` aside and delete it, a subdat placed inside it kept at `dest`. A symlink or a file at
-    `dest` is removed itself; a symlink's target is left alone."""
+    `dest` is only unlinked: a symlink's target, its subdats included, is never listed or touched."""
+    if dest.is_symlink() or not dest.is_dir():
+        dest.unlink()
+        return
     old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
     subdats = list(subdat_dirs(dest))
     dest.rename(old)
     for rel, _p in subdats:         # a subdat placed here is not this dat's to replace
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
         (old / rel).rename(dest / rel)
-    if old.is_symlink() or not old.is_dir():
-        old.unlink()
-    else:
-        shutil.rmtree(old, ignore_errors=True)
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def _fill(dest: Path, files: Dict[str, str], store: Any) -> None:
