@@ -9,6 +9,7 @@ ledger `Value`: its folder is its bytes, by the folder codec below, so
 
 import contextlib
 import contextvars
+import errno
 import hashlib
 import importlib
 import inspect
@@ -21,6 +22,7 @@ import socket
 import subprocess
 import threading
 import time
+import uuid
 import weakref
 from copy import deepcopy
 import sys
@@ -34,7 +36,7 @@ from .expand import UNIQUE_REF, Template, has_unique, refuse_old_name
 from .ledger import hooks
 from .ledger.codec import NO_DEFAULT, dotted_get, dotted_set
 from .ledger.env import CODE_PATHSPEC, untracked
-from .ledger.ledger import refuse_removed
+from .ledger.ledger import ROOT_FOLDER, refuse_removed
 from .ledger.value import FrozenPreds, Value, check_name
 
 logger = logging.getLogger(__name__)
@@ -692,9 +694,11 @@ class DatManager:
         return self._create(spec, path=path, kwargs=kwargs)[0]
 
     def _create(self, spec: Union[Dict, str, None], *, path: Union[str, Path, None] = None,
-                kwargs: Optional[Dict[str, Any]] = None) -> Tuple["Dat", bool]:
+                kwargs: Optional[Dict[str, Any]] = None, to_run: bool = False) -> Tuple["Dat", bool]:
         """`create`, returning `(dat, skipped)`: `skipped` when `dat.target_exists: use` found the
-        dat already there (it is loaded, not made)."""
+        dat already there (it is loaded, not made). `to_run`: `run` makes it, and a dat with a `dat.do` gets an
+        empty `run/` before its spec, so a `use` in another process never takes it for finished before its run has
+        a `dat.run_time`."""
         from .namespace import Namespace
 
         spec = self._spec_of(spec)
@@ -736,13 +740,13 @@ class DatManager:
             _refuse_half_made(expanded_path)
             return self.load(expanded_path), True
         try:
-            return self._made(own, template, target_exists, names, count, dat_class, expanded_path), False
+            return self._made(own, template, target_exists, names, count, dat_class, expanded_path, to_run), False
         except BaseException:
             _drop_claim(expanded_path, parents)
             raise
 
     def _made(self, own: Optional[str], template: str, target_exists: str, names: "Template",
-              count: int, dat_class: Type["Dat"], expanded_path: str) -> "Dat":
+              count: int, dat_class: Type["Dat"], expanded_path: str, to_run: bool = False) -> "Dat":
         """`_create`'s second half: the dat's spec written into the folder `_place` settled on."""
         path = self._resolve_path(expanded_path)
         spec = names.tree(count)
@@ -772,8 +776,12 @@ class DatManager:
                 self._index_forget(self._get_path_name(path))
             shutil.rmtree(path)
         os.makedirs(path, exist_ok=True)
+        if to_run and Dat.get(spec, DAT_DO, None) is not None:
+            os.mkdir(os.path.join(path, RUN_FOLDER))     # its run has not finished: `use` refuses it until it has
         logger.info("Creating Dat %s under path: <%s>", dat_class, path)
-        Path(path, SPEC_YAML).write_text(text)
+        tmp = os.path.join(path, f"{SPEC_YAML}.tmp-{uuid.uuid4().hex[:8]}")
+        Path(tmp).write_text(text)
+        os.replace(tmp, os.path.join(path, SPEC_YAML))   # whole or absent, to a `use` reading it
         return self._load(path, dat_class=dat_class)
 
     def _spec_of(self, spec: Union[Dict, str, None]) -> Dict:
@@ -1509,8 +1517,15 @@ class DatManager:
         """A fresh `run/` sub-dat inside `dat` -- the one before it, if any,
         removed -- with its start facts written, and `dat.run` pointing at it."""
         path = os.path.join(dat.get_path(), RUN_FOLDER)
-        if os.path.exists(path):
-            shutil.rmtree(path)
+        if os.path.islink(path):
+            raise FileExistsError(f"{path}: is a symlink (to {os.path.realpath(path)}); a run is never made through "
+                                  "one, which would empty its target: remove the link")
+        os.makedirs(path, exist_ok=True)        # emptied in place, never removed: a `use` meanwhile sees a run
+        for old in list(os.scandir(path)):      # listed whole first: a listing read while deleting can skip entries
+            if old.is_dir(follow_symlinks=False):
+                shutil.rmtree(old.path)
+            else:
+                os.unlink(old.path)
         os.makedirs(os.path.join(path, WORK_FOLDER))
         spec = {"dat": {"kind": _kind_name(Dat)}}
         Path(path, SPEC_YAML).write_text(yaml.dump(spec, Dumper=_SpecDumper, sort_keys=True))
@@ -1574,11 +1589,12 @@ class DatManager:
         deletes the folder (`wipe=False`: leaves it for the caller to remove, `create` once its spec is made); a
         `${unique:}` in the template, or `increment`, counts up until no folder is there, and `count` is where it
         stopped, so the spec resolves at the very same count. A free folder is claimed here, made by an exclusive
-        `mkdir`, so two creators at once never settle on one folder: the one that loses the claim settles again. A
+        `mkdir`, so two creators at once never settle on one folder: the one that loses the claim settles again, as does
+        one whose parent folder another create's cleanup removed meanwhile. A
         manager may override it (a project's own increment) and call it back with a fixed name:
         `super()._place(name, lambda _: name, ...)`."""
         counts = target_exists == "increment" or has_unique(path_spec)
-        count = 1
+        count, settles = 1, 0
         while True:
             expanded = name_at(count)
             if not isinstance(expanded, str) or not expanded:
@@ -1590,14 +1606,23 @@ class DatManager:
                 while up and not os.path.exists(up) and up != os.path.dirname(up):
                     made.append(up)
                     up = os.path.dirname(up)
-                os.makedirs(os.path.dirname(leaf), exist_ok=True)
                 try:
-                    os.mkdir(leaf)
-                    self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = (threading.get_ident(), made)
-                except FileExistsError:
-                    if os.path.isdir(leaf) or not os.path.lexists(leaf):
-                        continue                # made by another creator a moment ago (and gone again): settled again
-                    raise FileExistsError(f"DAT: Create failed, {leaf!r} exists and is not a folder") from None
+                    os.makedirs(os.path.dirname(leaf), exist_ok=True)
+                    try:
+                        os.mkdir(leaf)
+                        self.__dict__.setdefault("_claimed_parents", {})[expanded_path] = (threading.get_ident(), made)
+                    except FileExistsError:
+                        if os.path.isdir(leaf) or not os.path.lexists(leaf):
+                            continue            # made by another creator a moment ago (and gone again): settled again
+                        raise FileExistsError(f"DAT: Create failed, {leaf!r} exists and is not a folder") from None
+                except OSError as e:
+                    # a parent removed meanwhile by another create's cleanup (ENOENT; on macOS EINVAL or EEXIST
+                    # while that rmdir is under way): settled again, a few times, before the error is raised
+                    if os.path.lexists(leaf) or settles >= 8 or \
+                            e.errno not in (errno.ENOENT, errno.EINVAL, errno.EEXIST):
+                        raise
+                    settles += 1
+                    continue
                 return expanded_path, False, count
             elif target_exists == "use":
                 return expanded_path, True, count
@@ -1626,12 +1651,23 @@ class DatManager:
         """`overwrite` never deletes a folder holding the working directory, a dat folder, the
         artifact folder or the config's folder: a name such as `.` or `..` expands to one. Nor
         one outside every dat folder and the artifact folder: an absolute name (or a `..`) may
-        place a dat anywhere, but overwrite deletes only inside the store."""
+        place a dat anywhere, but overwrite deletes only inside the store. Nor one inside a dat
+        folder's `.ledgers/`, where the root ledger lives when the config names no `root:`."""
         real = os.path.realpath(path)
         for keep in (os.getcwd(), *self._dat_folders, self._art_folder, self._config_dir):
             if keep and _within(os.path.realpath(keep), real):
                 raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, which "
                                  f"holds {keep!r}; refusing to delete it")
+        for folder in self._dat_folders:
+            ledgers = os.path.join(folder, ROOT_FOLDER.parent)
+            ups, up = [], real                  # `real` and its parents inside the dat folder
+            while _within(up, folder) and up != folder:
+                ups.append(up)
+                up = os.path.dirname(up)
+            # by inode, not by name: `.LEDGERS` on a case-insensitive disk is the same folder
+            if os.path.exists(ledgers) and any(os.path.samefile(u, ledgers) for u in ups):
+                raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, inside "
+                                 f"{ledgers!r}, the root ledger's folder; refusing to delete it")
         if not any(f and _within(real, os.path.realpath(f)) for f in (*self._dat_folders, self._art_folder)):
             raise ValueError(f"dat.target_exists overwrite: {template!r} names {real!r}, outside the dat "
                              "folders and the art folder; refusing to delete it")
@@ -2476,10 +2512,11 @@ class DatContainer(Dat, Generic[DatType]):
 
 def _drop_claim(leaf: str, parents: List[str]) -> None:
     """The folder `_place` claimed, and the parents it made for it (deepest first), each removed while empty: what a
-    create that failed leaves behind."""
+    create that failed leaves behind. The create's own error is what is raised, never one of this cleanup's."""
     for folder in [leaf, *parents]:
-        if os.path.isdir(folder) and not os.path.islink(folder) and not os.listdir(folder):
-            os.rmdir(folder)
+        if os.path.isdir(folder) and not os.path.islink(folder):
+            with contextlib.suppress(OSError):  # not empty: another creator's folder landed in it meanwhile
+                os.rmdir(folder)
 
 
 def _read_folder(path: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
@@ -2558,7 +2595,11 @@ class _DatPreds(dict):
 
 
 def _clear(dest: Path, files: Dict[str, str]) -> None:
-    """Move the folder `dest` aside and delete it, a subdat placed inside it kept at `dest`."""
+    """Move the folder `dest` aside and delete it, a subdat placed inside it kept at `dest`. A symlink or a file at
+    `dest` is only unlinked: a symlink's target, its subdats included, is never listed or touched."""
+    if dest.is_symlink() or not dest.is_dir():
+        dest.unlink()
+        return
     old = dest.with_name(f"{dest.name}.old-{os.getpid()}-{id(files):x}")
     subdats = list(subdat_dirs(dest))
     dest.rename(old)
@@ -2569,8 +2610,9 @@ def _clear(dest: Path, files: Dict[str, str]) -> None:
 
 
 def _fill(dest: Path, files: Dict[str, str], store: Any) -> None:
-    """Place each file of `files` missing from `dest` (`dest` made when absent)."""
-    for rel, h in files.items():
+    """Place each file of `files` missing from `dest` (`dest` made when absent), its spec first: from then on a load of
+    the dat holding `dest` sees a subdat there (`is_subdat_dir`), never strays to remove."""
+    for rel, h in sorted(files.items(), key=lambda f: f[0] not in (SPEC_YAML, SPEC_JSON)):
         p = dest / rel
         if not p.exists():
             store.get_to(h, p)

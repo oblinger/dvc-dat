@@ -648,3 +648,230 @@ def test_create_at_a_name_that_is_a_file_is_refused(world, tmp_path, target_exis
         signal.alarm(0)
         signal.signal(signal.SIGALRM, old)
     assert (tmp_path / "data" / "r").read_text() == "a regular file"
+
+
+# --- burn: races between creators, loads and cleanups ----------------------------------------------
+_RUN_HELD = """
+import json, os, sys
+from dvc_dat import DatManager, Namespace
+data, mods = json.loads(sys.argv[1])
+sys.path.insert(0, mods)
+m = DatManager(dat_folders=[data], ns=Namespace())
+m.run({"dat": {"name": "job", "do": "held.work", "target_exists": "use"}})
+print("ran")
+"""
+
+_HELD_MODULE = """
+import os, time
+here = os.path.dirname(__file__)
+open(os.path.join(here, "ready"), "w").close()      # the creator has made the dat and is loading dat.do
+for _ in range(600):
+    if os.path.exists(os.path.join(here, "go")):
+        break
+    time.sleep(0.05)
+
+def work(dat):
+    open(os.path.join(dat.get_path(), "out.txt"), "w").write("result\\n")
+"""
+
+
+def test_use_refuses_a_dat_another_process_has_made_and_not_yet_run(tmp_path):
+    import json
+    import subprocess
+    import sys
+    import time
+
+    from dvc_dat import DatManager, Namespace
+
+    data, mods = tmp_path / "data", tmp_path / "mods"
+    mods.mkdir()
+    (mods / "held.py").write_text(_HELD_MODULE)
+    a = subprocess.Popen([sys.executable, "-c", _RUN_HELD, json.dumps([str(data), str(mods)])],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        for _ in range(600):
+            if (mods / "ready").exists() or a.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert (mods / "ready").exists(), a.communicate(timeout=5)
+        m = DatManager(dat_folders=[str(data)], ns=Namespace())
+        spec = {"dat": {"name": "job", "do": "held.work", "target_exists": "use"}}
+        with pytest.raises(Exception) as e:
+            m.run(spec)                         # A's spec is written, its run not started
+        assert isinstance(e.value.__cause__, ValueError) and "half-made" in str(e.value.__cause__)
+    finally:
+        (mods / "go").touch()
+        out, err = a.communicate(timeout=60)
+    assert out.strip() == "ran", err
+    again = m.run(spec)
+    assert (Path(again.get_path()) / "out.txt").read_text() == "result\n"
+
+
+def test_use_never_reads_a_spec_being_written(world, monkeypatch, tmp_path):
+    real, seen = Path.write_text, []
+
+    def write_text(self, text, *a, **k):
+        if self.name.startswith("_spec_.yaml") and not seen:
+            real(self, text[: len(text) // 2], *a, **k)        # the write is half done
+            with pytest.raises(ValueError, match="half-made"):
+                world.create({"dat": {"name": "w", "target_exists": "use"}})
+            seen.append(self)
+        return real(self, text, *a, **k)
+    monkeypatch.setattr(Path, "write_text", write_text)
+    made = world.create({"dat": {"name": "w"}, "v": 1})
+    assert seen and made.get_spec()["v"] == 1
+
+
+def test_a_failed_creates_cleanup_keeps_the_real_error_when_a_rival_fills_the_parent(world, monkeypatch, tmp_path):
+    import os
+
+    real = os.rmdir
+
+    def rmdir(p, *a, **k):
+        if os.fspath(p) == str(tmp_path / "data" / "runs" / "new"):
+            os.mkdir(os.path.join(p, "y"))      # another creator claims its folder under the shared parent
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "rmdir", rmdir)
+    with pytest.raises(TypeError):
+        world.create({"dat": {"name": "runs/new/x"}, "v": object()})
+    assert (tmp_path / "data" / "runs" / "new" / "y").is_dir()
+
+
+def test_a_create_whose_parent_a_rivals_cleanup_removed_settles_again(world, monkeypatch, tmp_path):
+    import os
+
+    real, raced = os.mkdir, []
+
+    def mkdir(p, *a, **k):
+        if os.fspath(p) == str(tmp_path / "data" / "runs" / "new" / "x") and not raced:
+            raced.append(p)
+            os.rmdir(os.path.dirname(p))        # a failed create's cleanup removes the parent just made
+        return real(p, *a, **k)
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    d = world.create({"dat": {"name": "runs/new/x"}, "v": 1})
+    assert raced and Path(d.get_path(), "_spec_.yaml").exists()
+
+
+def test_create_under_a_dangling_symlinked_parent_is_refused(world, tmp_path):
+    import os
+    import signal
+
+    os.symlink(str(tmp_path / "unmounted"), str(tmp_path / "data" / "link"))
+
+    class Looping(BaseException):
+        pass
+
+    def stuck(*_a):
+        raise Looping("create is looping")
+    old = signal.signal(signal.SIGALRM, stuck)
+    signal.alarm(5)
+    try:
+        with pytest.raises(FileNotFoundError):
+            world.create({"dat": {"name": "link/x/r"}, "v": 1})
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+
+
+def test_a_load_of_an_alias_keeps_a_subdat_being_placed_inside_it(tmp_path):
+    from dvc_dat.ledger.store import ArtStore, file_sha
+
+    store = ArtStore(tmp_path / "art")
+
+    def stored(**texts):
+        files = {}
+        for name, text in texts.items():
+            f = tmp_path / "src"
+            f.write_text(text)
+            h = file_sha(f)
+            store.put_path(f, h)
+            files[name] = h
+        return files
+    parent = stored(**{"_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n", "out.txt": "parent\n"})
+    child = stored(**{"A.bin": "sorts before the spec\n", "_result_.yaml": "dat: {}\n",
+                      "_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\nx: 1\n", "z.txt": "child\n"})
+    Dat._materialise("aa" * 32, parent, store, "a")
+    real, calls = store.get_to, []
+
+    def get_to(h, dest):
+        real(h, dest)
+        calls.append(dest)
+        if len(calls) == 1:                     # another process loads the alias `a` (its lock is another file)
+            Dat._materialise("aa" * 32, parent, store, "a")
+    store.get_to = get_to
+    d = Dat._materialise("bb" * 32, dict(sorted(child.items())), store, "a/b")
+    assert sorted(p.name for p in d.iterdir()) == sorted(child)
+
+
+@pytest.mark.parametrize("what", ["symlink", "file"])
+def test_re_pointing_a_named_view_that_is_a_symlink_or_a_file_leaves_nothing_aside(tmp_path, what):
+    import os
+
+    store, files = _stored(tmp_path)
+    store.dats.mkdir(parents=True)
+    if what == "symlink":
+        (tmp_path / "elsewhere").mkdir()
+        (store.dats / "games").symlink_to(tmp_path / "elsewhere")
+    else:
+        (store.dats / "games").write_text("not a folder\n")
+    d = Dat._materialise("ab" * 32, files, store, "games")
+    assert os.listdir(store.dats) == ["games"] and not d.is_symlink()
+    assert sorted(p.name for p in d.iterdir()) == ["_spec_.yaml", "out.txt"]
+
+
+@pytest.mark.parametrize("name", [".ledgers/root", ".ledgers/root/art"])
+def test_overwrite_never_deletes_the_root_ledger(world, tmp_path, name):
+    led = tmp_path / "data" / ".ledgers" / "root"
+    (led / "art").mkdir(parents=True)
+    (led / "ledger.db").write_text("rows")
+    (led / "art" / "blob").write_text("blob")
+    with pytest.raises(ValueError, match="ledger"):
+        world.create({"dat": {"name": name, "target_exists": "overwrite"}})
+    assert (led / "ledger.db").read_text() == "rows" and (led / "art" / "blob").read_text() == "blob"
+
+
+def test_a_rerun_never_empties_the_target_of_a_symlinked_run_folder(world, tmp_path):
+    import os
+
+    world.ns.mount(at="noop", value=lambda dat: None)
+    d = world.create({"dat": {"name": "r", "do": "noop"}})
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "thesis.txt").write_text("months of work\n")
+    os.symlink(str(mine), os.path.join(d.get_path(), "run"))
+    with pytest.raises(FileExistsError, match="symlink"):
+        world._execute(d)
+    assert (mine / "thesis.txt").read_text() == "months of work\n"
+
+
+def test_overwrite_never_deletes_the_root_ledger_named_in_another_case(world, tmp_path):
+    led = tmp_path / "data" / ".ledgers" / "root"
+    led.mkdir(parents=True)
+    (led / "ledger.db").write_text("rows")
+    if not (tmp_path / "data" / ".LEDGERS").exists():
+        pytest.skip("a case-sensitive filesystem: .LEDGERS is another folder")
+    with pytest.raises(ValueError, match="ledger"):
+        world.create({"dat": {"name": ".LEDGERS/root", "target_exists": "overwrite"}})
+    assert (led / "ledger.db").read_text() == "rows"
+
+
+def test_re_pointing_a_named_view_that_is_a_symlink_leaves_its_targets_subdats(tmp_path):
+    import os
+
+    store, files = _stored(tmp_path)
+    store.dats.mkdir(parents=True)
+    mine = tmp_path / "elsewhere"
+    for rel, text in {"_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n", "notes.txt": "mine\n",
+                      "sub/_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n", "sub/out.txt": "a subdat\n",
+                      "deep/er/_spec_.yaml": "dat: {kind: dvc_dat.core.Dat}\n"}.items():
+        (mine / rel).parent.mkdir(parents=True, exist_ok=True)
+        (mine / rel).write_text(text)
+
+    def tree():
+        return {p.relative_to(mine).as_posix(): p.read_bytes() if p.is_file() else None for p in mine.rglob("*")}
+    before = tree()
+    (store.dats / "games").symlink_to(mine)
+    d = Dat._materialise("ab" * 32, files, store, "games")
+    assert tree() == before
+    assert os.listdir(store.dats) == ["games"] and not d.is_symlink()
+    assert sorted(p.name for p in d.iterdir()) == ["_spec_.yaml", "out.txt"]
