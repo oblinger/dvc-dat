@@ -1083,10 +1083,13 @@ class DatManager:
         name as a string -- anything `ns.load` resolves, a mounted value included; one that does not load back by its
         name is `TypeError`. With no type, `load` returns the path. `name` is a path-like name of your choosing, held
         once and never overwritten; with none, the artifact answers to its URN only. Bytes already stored are not
-        stored again: the new name becomes a second key to them. A file lands as `<art_folder>/<name>/<basename>`, a
-        folder's contents as `<art_folder>/<name>/` (`sha256/<hex>/` with no name), with the sidecar `_art_.yaml`
-        beside them. `link` hard-links the payload instead of copying it (same filesystem only). Inside a `recording`
-        the artifact lands in that dat's `dat.dependencies`.
+        stored again: the new name becomes a second key to them, and they keep the type and file name of their first
+        save. So with no type given here, a load still builds the type they were first saved with (`load_path` gives
+        the path whatever the type), and a type other than theirs, or any type when they have none, is `ValueError`.
+        A file lands as `<art_folder>/<name>/<basename>`, a folder's contents as `<art_folder>/<name>/`
+        (`sha256/<hex>/` with no name), with the sidecar `_art_.yaml` beside them. `link` hard-links the payload
+        instead of copying it (same filesystem only). Inside a `recording` the artifact lands in that dat's
+        `dat.dependencies`.
 
         Errors: no artifact folder `RuntimeError`, a malformed name `ValueError`, a missing source
         `FileNotFoundError`, a name already held by a dat or an artifact `FileExistsError`. See [Artifacts and the
@@ -1412,7 +1415,9 @@ class DatManager:
         world's `ns`, inside `recording(dat)`, with a fresh `run/` sub-dat holding the run's record and `run/work/` as
         the working directory, and records the run in `dat.run` (see `_execute`); the return value is `fn`'s, or the
         dat when the spec has no `dat.do` -- as does `dat.target_exists: use` finding the dat already there. Saves
-        nothing by itself; a `dat.save()` inside `fn` is answered with the seal when `fn` returns. A `Dat` is
+        nothing by itself; a `dat.save()` inside `fn` is answered with the seal when `fn` returns. The working
+        directory is the whole process's, so runs in several threads of one process are not supported: run them in
+        processes. A nested run, inside `fn` on its thread, is fine. A `Dat` is
         `TypeError`: a dat is run once, by the call that makes it; another run of its recipe is `run(dat.get_spec(),
         ...)` (`run(dat.get_spec(), **kwargs)`), a new dat. A sealed dat is `RuntimeError`, a non-callable
         `dat.do` `TypeError`, and a spec demanding `referenceable` is `RuntimeError` when the code is dirty or outside
@@ -2032,7 +2037,7 @@ class Dat(Value, metaclass=_DatMeta):
         """``Dat.manager.save_artifact(...)``: store a file or folder as an artifact, returning its ``sha256:<hex>`` URN.
 
         The artifact is recorded under ``type``, with ``name`` as its chosen name. Bytes already stored are not stored
-        again: a new ``name`` becomes a second key to them, nothing copied.
+        again: a new ``name`` becomes a second key to them, nothing copied, and they keep the type of their first save.
         """
         return Dat.manager.save_artifact(source, type=type, name=name, link=link)
 

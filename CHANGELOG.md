@@ -37,6 +37,7 @@ Every user-visible change to `dvc_dat`, newest first.
 - **`ns.load` raises a missing dependency whose name is a prefix of the module (fix).** `torchvision.x` with `torch` missing read as "no such name" (and returned `default=`); it is `ModuleNotFoundError` naming `torch`.
 - **`merge_dicts(a, b, c, inplace=True)` merges every dict into `a` (fix).**
 - **`x --info` and the ledger lookup read the config file the world was built from, whatever its name (fix).**
+- **Two kept behaviours stated where they are met (docs).** Bytes already stored keep the type of their first save, so a second name saved with no `type=` loads as that type, and a type given for bytes saved with none is `ValueError`. A run moves the whole process's working directory, so runs in several threads of one process are not supported; `Dependency capture` read as if they were.
 - **A sealed dat's run refusal no longer suggests copying it; `Dat.copy` says a copy of a sealed dat is sealed (docs).**
 
 ## 3.2.0 — 2026-11-16

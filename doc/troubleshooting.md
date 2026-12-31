@@ -70,6 +70,12 @@ run: … demands dat.standing: referenceable, and the code of <function fit …>
 ```
 **Cause:** the code, or an input, falls short of what the spec demands. <br>**Fix:** [How to find out why a dat is not referenceable](how-to-referenceable.md). <br>**Confirm:** `Dat.standing(name)` is `referenceable`.
 
+### The artifact's bytes have another type
+```text
+save_artifact: these bytes are stored at 'video/G1' with type None, not 'clips.VideoClip'
+```
+**Cause:** equal bytes are stored once, with the type of their first save; that save had another type, or none. <br>**Fix:** save them with no `type=`, and build the object from the path: `VideoClip(Dat.manager.load_path(name))`. <br>**Confirm:** the `type:` line of `_art_.yaml` in the folder the message names.
+
 ### No dat of that name
 ```text
 KeyError: "LOAD_DAT: Could not find <'runs/nosuch'> as absolute, as a mounted dat, or in ['…/data']"
